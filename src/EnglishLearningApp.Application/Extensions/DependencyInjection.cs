@@ -1,5 +1,6 @@
 using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Services;
+using EnglishLearningApp.Application.Services.Learning;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EnglishLearningApp.Application.Extensions;
@@ -10,6 +11,11 @@ public static class DependencyInjection
     {
         services.AddSingleton<IModelRecommendationEngine, ModelRecommendationEngine>();
         services.AddSingleton<IModelRuntimeManager, ModelRuntimeManager>();
+        services.AddSingleton<StructuredGenerator>();
+        services.AddSingleton<ExerciseGenerator>();
+        services.AddSingleton<AnswerEvaluator>();
+        services.AddSingleton<ExplanationGenerator>();
+        services.AddSingleton<IAIService, AIService>();
 
         return services;
     }

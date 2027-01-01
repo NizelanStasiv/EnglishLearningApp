@@ -15,7 +15,20 @@ internal static class LlamaChatProtocol
         }
 
         messages.Add(new { role = "user", content = request.Prompt });
-        return new { messages, max_tokens = request.MaxTokens, temperature = request.Temperature, stream };
+        var body = new Dictionary<string, object>
+        {
+            ["messages"] = messages,
+            ["max_tokens"] = request.MaxTokens,
+            ["temperature"] = request.Temperature,
+            ["stream"] = stream
+        };
+        if (request.JsonSchema is not null)
+        {
+            var schema = JsonSerializer.Deserialize<JsonElement>(request.JsonSchema);
+            body["response_format"] = new { type = "json_schema", json_schema = new { name = "response", schema } };
+        }
+
+        return body;
     }
 
     public static (string Text, int Tokens) ParseResponse(string json) => Parse(json, root =>

@@ -1,10 +1,20 @@
+using EnglishLearningApp.Domain.Learning;
+
 namespace EnglishLearningApp.Application.Models;
+
+public enum EvaluationSource
+{
+    Rules,
+    AI,
+
+    /// <summary>The AI was not available, so the result is an estimate of the rules.</summary>
+    Estimate
+}
 
 public sealed record AnswerEvaluationResult
 {
-    public bool IsCorrect { get; init; }
-    public bool IsPartiallyCorrect { get; init; }
-    public string? CorrectedAnswer { get; init; }
-    public IReadOnlyList<string> Mistakes { get; init; } = [];
-    public string? ErrorMessage { get; init; }
+    public required AnswerVerdict Verdict { get; init; }
+    public required string CorrectedAnswer { get; init; }
+    public IReadOnlyList<AnswerMistake> Mistakes { get; init; } = [];
+    public EvaluationSource Source { get; init; }
 }

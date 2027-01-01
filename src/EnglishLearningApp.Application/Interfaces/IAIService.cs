@@ -2,6 +2,9 @@ using EnglishLearningApp.Application.Models;
 
 namespace EnglishLearningApp.Application.Interfaces;
 
+/// <summary>
+/// AI operations for learning. Every result is validated. A failure throws <see cref="ModelRuntimeException"/>.
+/// </summary>
 public interface IAIService
 {
     Task<ExerciseGenerationResult> GenerateExercisesAsync(

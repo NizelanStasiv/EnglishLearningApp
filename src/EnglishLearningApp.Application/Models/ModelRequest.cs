@@ -6,4 +6,7 @@ public sealed record ModelRequest
     public int MaxTokens { get; init; } = 1024;
     public float Temperature { get; init; } = 0.7f;
     public string? SystemPrompt { get; init; }
+
+    /// <summary>JSON schema of the response. Null allows any text.</summary>
+    public string? JsonSchema { get; init; }
 }

@@ -1,15 +1,17 @@
 namespace EnglishLearningApp.Application.Models;
 
+/// <summary>Explanation of one answer. The AI text is in Ukrainian.</summary>
 public sealed record ExplanationResult
 {
-    public bool IsSuccess { get; init; }
-    public string UserAnswer { get; init; } = string.Empty;
-    public bool WasCorrect { get; init; }
-    public string? CorrectedVersion { get; init; }
-    public string? WhatWasWrong { get; init; }
-    public string? WhyItWasWrong { get; init; }
-    public string? GrammarRule { get; init; }
-    public IReadOnlyList<string> AdditionalExamples { get; init; } = [];
-    public string? FurtherPracticeRecommendation { get; init; }
-    public string? ErrorMessage { get; init; }
+    public required string UserAnswer { get; init; }
+    public required bool WasCorrect { get; init; }
+    public required string CorrectedVersion { get; init; }
+    public required string WhatWasWrong { get; init; }
+    public required string WhyItWasWrong { get; init; }
+    public required string GrammarRule { get; init; }
+
+    /// <summary>English sentences.</summary>
+    public required IReadOnlyList<string> AdditionalExamples { get; init; }
+
+    public string? PracticeRecommendation { get; init; }
 }

@@ -207,6 +207,21 @@ public sealed class LlamaCppRuntimeTests : IDisposable
     }
 
     [Fact]
+    public async Task Generate_WithSchema_RequestsStructuredResponse()
+    {
+        _body = """{"choices":[{"message":{"content":"{}"}}]}""";
+        await _runtime.StartAsync(Configuration);
+
+        await _runtime.GenerateAsync(new ModelRequest { Prompt = "Hi" });
+        Assert.False(_request.TryGetProperty("response_format", out _));
+        await _runtime.GenerateAsync(new ModelRequest { Prompt = "Hi", JsonSchema = """{"type":"object"}""" });
+
+        var format = _request.GetProperty("response_format");
+        Assert.Equal("json_schema", format.GetProperty("type").GetString());
+        Assert.Equal("object", format.GetProperty("json_schema").GetProperty("schema").GetProperty("type").GetString());
+    }
+
+    [Fact]
     public async Task Generate_WithLongPrompt_ReportsContextLimit()
     {
         _status = HttpStatusCode.BadRequest;

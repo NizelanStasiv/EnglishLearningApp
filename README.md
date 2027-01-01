@@ -112,13 +112,30 @@ To add a model, add an entry to `model-catalog.json`. `qualityRank` is an editor
 
 To update llama.cpp, change the version, sizes and checksums in `LlamaCppPackages.cs`.
 
+## Learning Engine
+
+| Part | Location | Purpose |
+|------|----------|---------|
+| `ExerciseDefinition` | `Domain/Learning` | Name, instruction and rules of each exercise type |
+| `ExerciseValidator`, `AnswerRules` | `Domain/Learning` | Checks that do not use AI |
+| `IAIService` | `Application/Services/Learning` | Generates exercises, evaluates answers, explains mistakes |
+| `StructuredGenerator` | `Application/Services/Learning` | Requests JSON by schema, validates it, repeats invalid requests |
+
+- To practice: run a model on the AI Models page, open Exercises, select the options, then select Create exercises.
+- Each generated exercise must pass the domain rules and a second check by the model. In choice exercises the model solves the exercise without the expected answer. The app rejects an exercise with more than one correct option.
+- The rules evaluate exact answers, choices and simple spelling mistakes. The model evaluates only the other answers.
+- If the model cannot evaluate an answer, the app shows an estimate of the rules and says so.
+- A small model such as Qwen3 0.6B is not suitable for exercises.
+
+To add an exercise type, add a value to `ExerciseType`, a definition to `ExerciseDefinition` and a prompt to `ExercisePrompts`.
+
 ## Development Phases
 
 - [x] Phase 1: Foundation — solution structure, navigation, DI, basic shell
 - [x] Phase 2: Hardware Detection — CPU, RAM, GPU, VRAM, storage, OS, acceleration backends
 - [x] Phase 3: Model Management — catalog, recommendations, download, verification, deletion
 - [x] Phase 4: Local AI Runtime — llama.cpp packages, model loading, streaming, lifecycle states
-- [ ] Phase 5: Learning Engine
+- [x] Phase 5: Learning Engine — exercise generation, answer evaluation, explanations in Ukrainian
 - [ ] Phase 6: Persistence and Progress
 - [ ] Phase 7: UI Completion
 
