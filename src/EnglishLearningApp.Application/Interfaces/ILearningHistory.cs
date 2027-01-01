@@ -20,8 +20,9 @@ public interface ILearningHistory
         DateTimeOffset? since, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Deletes all answers, their mistakes and all stored exercises. It deletes all of them or, on failure,
-    /// nothing. The learning profile and the user settings stay.
+    /// Deletes all answers, their mistakes, all stored exercises and all memorization progress
+    /// (<see cref="IMemorizationProgressStore"/>). It deletes all of them or, on failure, nothing. The learning
+    /// profile, the user settings and the word lists stay.
     /// </summary>
     Task ClearAsync(CancellationToken cancellationToken);
 }

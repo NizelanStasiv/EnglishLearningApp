@@ -16,6 +16,8 @@ internal sealed class LearningDbContext(DbContextOptions<LearningDbContext> opti
     public DbSet<LearningProfileEntity> LearningProfiles => Set<LearningProfileEntity>();
     public DbSet<ExerciseEntity> Exercises => Set<ExerciseEntity>();
     public DbSet<ExerciseAttemptEntity> Attempts => Set<ExerciseAttemptEntity>();
+    public DbSet<WordListEntity> WordLists => Set<WordListEntity>();
+    public DbSet<MemorizationProgressEntity> MemorizationProgress => Set<MemorizationProgressEntity>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         // SQLite cannot order or compare DateTimeOffset. UTC ticks are a number, so it can.
@@ -52,6 +54,30 @@ internal sealed class LearningDbContext(DbContextOptions<LearningDbContext> opti
             entity.ToTable("AttemptMistakes");
             entity.HasKey(mistake => new { mistake.AttemptId, mistake.Position });
             entity.Property(mistake => mistake.Position).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<WordListEntity>(entity =>
+        {
+            entity.ToTable("WordLists");
+            entity.Property(list => list.Id).ValueGeneratedNever();
+            entity.HasMany(list => list.Items)
+                .WithOne()
+                .HasForeignKey(item => item.ListId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WordListItemEntity>(entity =>
+        {
+            entity.ToTable("WordListItems");
+            entity.HasKey(item => new { item.ListId, item.Position });
+            entity.Property(item => item.Position).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<MemorizationProgressEntity>(entity =>
+        {
+            entity.ToTable("MemorizationProgress");
+            // The default collation of SQLite compares the keys exactly.
+            entity.HasKey(progress => progress.Key);
         });
     }
 

@@ -20,6 +20,9 @@ public partial class ExerciseItemViewModel(
     public string Details { get; } = $"{exercise.Topic.Name} · {exercise.Difficulty}";
     public string Instruction { get; } = ExerciseDefinition.Get(exercise.Type).Instruction;
     public string Question => exercise.Question;
+    /// <summary>The page shows it only after the answer.</summary>
+    public string TenseText => exercise.Tense is { } tense ? $"Tense: {tense.Name}" : string.Empty;
+    public bool HasTense => exercise.Tense is not null;
     public IReadOnlyList<string> Choices => exercise.Choices;
     public bool HasChoices => exercise.Choices.Count > 0;
     public bool HasTextInput => !HasChoices;

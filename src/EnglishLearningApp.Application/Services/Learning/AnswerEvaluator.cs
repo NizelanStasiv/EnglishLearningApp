@@ -143,6 +143,11 @@ public sealed class AnswerEvaluator(StructuredGenerator generator, ILogger<Answe
             : "The reference answer is not the only possible answer. Accept another answer when it is correct, natural, "
               + "fits the task and uses the topic. correctedAnswer: the student's answer with the smallest necessary corrections.";
 
+        if (definition.RequiresWords)
+        {
+            criteria += " The answer must be a form of the word in parentheses. Another word is not accepted.";
+        }
+
         return new ModelRequest
         {
             SystemPrompt = ExercisePrompts.GetTeacherPrompt(language),

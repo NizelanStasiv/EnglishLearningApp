@@ -108,6 +108,48 @@ public sealed class LearningPersistenceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LearningProfile_TenseSelectionRoundTripsAndKeepsUnknownIds()
+    {
+        var profile = new LearningProfile
+        {
+            TenseMode = TenseMode.Selected, SelectedTenses = ["past-simple", "removed-tense", "present-perfect"]
+        };
+
+        await Settings.SaveLearningProfileAsync(profile, None);
+
+        var restarted = CreateServices(_path).GetRequiredService<ISettingsStore>();
+        Assert.Equal(profile, await restarted.GetLearningProfileAsync(None));
+    }
+
+    [Theory]
+    [InlineData("TenseMode = 'Unknown'", TenseMode.ModelChoice, 2)]
+    [InlineData("TenseMode = '2'", TenseMode.ModelChoice, 2)]
+    [InlineData("SelectedTensesJson = '[\"past-simple\"'", TenseMode.Selected, 0)]
+    [InlineData("SelectedTensesJson = '{}'", TenseMode.Selected, 0)]
+    [InlineData("SelectedTensesJson = '[1]'", TenseMode.Selected, 0)]
+    [InlineData("SelectedTensesJson = ''", TenseMode.Selected, 0)]
+    [InlineData("SelectedTensesJson = 'null'", TenseMode.Selected, 0)]
+    [InlineData("SelectedTensesJson = '[null]'", TenseMode.Selected, 0)]
+    [InlineData("SelectedTensesJson = '[null,\"past-simple\"]'", TenseMode.Selected, 1)]
+    public async Task LearningProfile_UnreadableTenseValue_GetsDefaultAndKeepsTheRest(
+        string damage, TenseMode mode, int tenses)
+    {
+        await Settings.SaveLearningProfileAsync(
+            new LearningProfile
+            {
+                TopicId = "do", ExerciseCount = 20, TenseMode = TenseMode.Selected,
+                SelectedTenses = ["past-simple", "past-perfect"]
+            },
+            None);
+
+        Execute($"UPDATE LearningProfile SET {damage}");
+
+        var stored = (await Settings.GetLearningProfileAsync(None))!;
+        Assert.Equal((mode, tenses), (stored.TenseMode, stored.SelectedTenses.Count));
+        Assert.Equal(("do", 20), (stored.TopicId, stored.ExerciseCount));
+    }
+
+    [Fact]
     public async Task UserSettings_DefaultThenRoundTripsAndCanBeCleared()
     {
         Assert.Equal(new UserSettings(), await Settings.GetUserSettingsAsync(None));

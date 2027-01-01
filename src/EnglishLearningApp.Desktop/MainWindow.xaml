@@ -25,6 +25,11 @@
                         <SymbolIcon Symbol="Edit" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="Grammar" Tag="Grammar">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE82D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Topics" Tag="LearningTopics">
                     <NavigationViewItem.Icon>
                         <SymbolIcon Symbol="Library" />

@@ -3,6 +3,7 @@ using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Models;
 using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Domain.Learning;
+using EnglishLearningApp.Domain.Memorization;
 using EnglishLearningApp.Infrastructure.Extensions;
 using EnglishLearningApp.Infrastructure.Persistence;
 using EnglishLearningApp.Infrastructure.Tests.LlamaCpp;
@@ -209,7 +210,7 @@ public sealed class UserDataTests : IAsyncLifetime
         Assert.Contains("Я не знаю — м'яч", text);
         using var json = JsonDocument.Parse(text);
         var root = json.RootElement;
-        Assert.Equal(1, root.GetProperty("formatVersion").GetInt32());
+        Assert.Equal(2, root.GetProperty("formatVersion").GetInt32());
         Assert.Equal("2027-01-15T12:00:00Z", root.GetProperty("exportedAtUtc").GetString());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("profile").ValueKind);
         var attempt = Assert.Single(root.GetProperty("attempts").EnumerateArray());
@@ -223,14 +224,112 @@ public sealed class UserDataTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Export_IncludesSavedProfile()
+    public async Task Export_IncludesWordListsAndMemorizationProgress()
     {
-        await Settings.SaveLearningProfileAsync(new LearningProfile { Level = DifficultyLevel.C1 }, None);
+        var list = new WordList { Name = "Тварини", Items = [new WordEntry("cat", "кіт"), new WordEntry("dog")] };
+        await _services.GetRequiredService<IWordListStore>().SaveAsync(list, None);
+        var key = WordList.GetItemKey(list.Id, "cat");
+        await _services.GetRequiredService<IMemorizationProgressStore>().SaveAsync(
+            new ItemProgress(key, 2, Noon.AddDays(3).ToOffset(TimeSpan.FromHours(2)), Noon, 4, 1), None);
 
         await Exporter.ExportAsync(_exportPath, None);
 
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(_exportPath));
-        Assert.Equal("C1", json.RootElement.GetProperty("profile").GetProperty("level").GetString());
+        var stored = Assert.Single(json.RootElement.GetProperty("wordLists").EnumerateArray());
+        Assert.Equal(list.Id, stored.GetProperty("id").GetGuid());
+        Assert.Equal("Тварини", stored.GetProperty("name").GetString());
+        var items = stored.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(["cat", "dog"], items.Select(item => item.GetProperty("english").GetString()));
+        Assert.Equal("кіт", items[0].GetProperty("translation").GetString());
+        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("translation").ValueKind);
+        var progress = Assert.Single(json.RootElement.GetProperty("memorizationProgress").EnumerateArray());
+        Assert.Equal(key, progress.GetProperty("key").GetString());
+        Assert.Equal(2, progress.GetProperty("box").GetInt32());
+        Assert.Equal("2027-01-18T12:00:00Z", progress.GetProperty("dueAtUtc").GetString());
+        Assert.Equal("2027-01-15T12:00:00Z", progress.GetProperty("lastReviewedAtUtc").GetString());
+        Assert.Equal(4, progress.GetProperty("correctCount").GetInt32());
+        Assert.Equal(1, progress.GetProperty("wrongCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Upgrade_FromAddUserPreferences_KeepsDataAndAddsMemorization()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        var factory = _services.GetRequiredService<IDbContextFactory<LearningDbContext>>();
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20270101132647_AddUserPreferences");
+        }
+
+        const string ExerciseId = "11111111-1111-1111-1111-111111111111";
+        Execute(
+            "INSERT INTO UserSettings (Id, SelectedModelId, Theme, ExplanationLanguage, UseCpuOnly, StartModelOnLaunch) "
+            + "VALUES (1, 'model-a', 'Dark', 'English', 1, 1)");
+        Execute(
+            "INSERT INTO Exercises (Id, TopicId, Type, Difficulty, Question, ExpectedAnswer, Explanation, "
+            + $"ChoicesJson, TagsJson) VALUES ('{ExerciseId}', 'articles', 'FillInTheBlank', 'B1', 'I ___ him.', "
+            + "'saw', 'Минулий час.', '[]', '[]')");
+        Execute(
+            "INSERT INTO ExerciseAttempts (Id, ExerciseId, UserAnswer, CorrectedAnswer, Verdict, CompletedAt) "
+            + $"VALUES ('22222222-2222-2222-2222-222222222222', '{ExerciseId}', 'see', 'saw', 'Incorrect', "
+            + $"{Noon.UtcTicks})");
+
+        var lists = _services.GetRequiredService<IWordListStore>();
+        Assert.Empty(await lists.GetAllAsync(None));
+
+        Assert.Equal(
+            new UserSettings
+            {
+                SelectedModelId = "model-a", Theme = AppTheme.Dark, ExplanationLanguage = ExplanationLanguage.English,
+                UseCpuOnly = true, StartModelOnLaunch = true
+            },
+            await Settings.GetUserSettingsAsync(None));
+        Assert.Equal("see", Assert.Single(await History.GetAttemptsAsync(null, None)).UserAnswer);
+        await lists.SaveAsync(new WordList { Name = "n", Items = [new WordEntry("cat")] }, None);
+        Assert.Single(await lists.GetAllAsync(None));
+    }
+
+    [Fact]
+    public async Task Upgrade_FromAddMemorization_KeepsProfileWithoutTenseSelection()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        var factory = _services.GetRequiredService<IDbContextFactory<LearningDbContext>>();
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20270101141318_AddMemorization");
+        }
+
+        Execute(
+            "INSERT INTO LearningProfile (Id, Level, TopicId, ExerciseType, ExerciseCount, CustomInstructions) "
+            + "VALUES (1, 'C1', 'articles', 'SentenceCorrection', 7, 'Подорожі')");
+
+        Assert.Equal(
+            new LearningProfile
+            {
+                Level = DifficultyLevel.C1, TopicId = "articles", ExerciseType = ExerciseType.SentenceCorrection,
+                ExerciseCount = 7, CustomInstructions = "Подорожі", TenseMode = TenseMode.ModelChoice
+            },
+            await Settings.GetLearningProfileAsync(None));
+    }
+
+    [Fact]
+    public async Task Export_IncludesSavedProfile()
+    {
+        await Settings.SaveLearningProfileAsync(
+            new LearningProfile
+            {
+                Level = DifficultyLevel.C1, TenseMode = TenseMode.Selected, SelectedTenses = ["past-simple"]
+            },
+            None);
+
+        await Exporter.ExportAsync(_exportPath, None);
+
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(_exportPath));
+        var profile = json.RootElement.GetProperty("profile");
+        Assert.Equal("C1", profile.GetProperty("level").GetString());
+        Assert.Equal("Selected", profile.GetProperty("tenseMode").GetString());
+        Assert.Equal("past-simple", Assert.Single(profile.GetProperty("selectedTenses").EnumerateArray()).GetString());
+        Assert.Equal(2, json.RootElement.GetProperty("formatVersion").GetInt32());
         Assert.Empty(json.RootElement.GetProperty("attempts").EnumerateArray());
     }
 

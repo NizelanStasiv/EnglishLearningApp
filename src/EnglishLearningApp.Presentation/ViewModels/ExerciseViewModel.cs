@@ -8,15 +8,12 @@ using Microsoft.Extensions.Logging;
 
 namespace EnglishLearningApp.Presentation.ViewModels;
 
-/// <summary>Exercise setup and the current set of exercises. One instance keeps the set between page changes.</summary>
+/// <summary>Setup of grammar exercises. One instance keeps the set between page changes.</summary>
 public partial class ExerciseViewModel : ObservableObject
 {
     private readonly IAIService _aiService;
-    private readonly ILearningService _learningService;
     private readonly ISettingsStore _settingsStore;
-    private readonly IModelManager _modelManager;
-    private readonly IModelCatalog _modelCatalog;
-    private readonly IModelRuntimeManager _runtimeManager;
+    private readonly RuntimeViewModel _runtime;
     private readonly ILogger<ExerciseViewModel> _logger;
     [Flags]
     private enum Options
@@ -26,63 +23,41 @@ public partial class ExerciseViewModel : ObservableObject
         Topic = 2,
         Type = 4,
         Count = 8,
-        Instructions = 16
+        Instructions = 16,
+        TenseMode = 32,
+        Tenses = 64
     }
 
     private bool _isProfileRead;
     private bool _isApplyingProfile;
     private Options _chosenOptions; // A stored profile does not replace these.
-    private string? _selectedModelId;
-    private string? _seenModelId;
     private int _generation;
 
     public ExerciseViewModel(
         IAIService aiService,
         ILearningService learningService,
         ISettingsStore settingsStore,
-        IModelManager modelManager,
-        IModelCatalog modelCatalog,
-        IModelRuntimeManager runtimeManager,
         RuntimeViewModel runtime,
         ILogger<ExerciseViewModel> logger)
     {
         _aiService = aiService;
-        _learningService = learningService;
         _settingsStore = settingsStore;
-        _modelManager = modelManager;
-        _modelCatalog = modelCatalog;
-        _runtimeManager = runtimeManager;
+        _runtime = runtime;
         _logger = logger;
-        Runtime = runtime;
-        runtime.StatusUpdated += (_, _) =>
-        {
-            OnPropertyChanged(nameof(NeedsModel));
-            OnPropertyChanged(nameof(CanRunSelectedModel));
-            GenerateCommand.NotifyCanExecuteChanged();
-            if (runtime.LastReadyModelId != _seenModelId)
-            {
-                _seenModelId = runtime.LastReadyModelId;
-                // It handles every error.
-                _ = LoadSelectedModelAsync();
-            }
-        };
+        Set = new ExerciseSetViewModel(aiService, learningService, logger);
+        PresentTenses = CreateTenseOptions(TenseTime.Present);
+        PastTenses = CreateTenseOptions(TenseTime.Past);
+        FutureTenses = CreateTenseOptions(TenseTime.Future);
+        ShowSupportedTenses();
+        runtime.StatusUpdated += (_, _) => GenerateCommand.NotifyCanExecuteChanged();
     }
 
-    public RuntimeViewModel Runtime { get; }
-
-    public bool NeedsModel => !Runtime.IsModelLoaded;
-
-    /// <summary>Button text for the selected model, or an empty string if that model is not installed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRunSelectedModel))]
-    public partial string RunModelText { get; private set; } = string.Empty;
-
-    public bool CanRunSelectedModel => NeedsModel && !Runtime.IsBusy && RunModelText.Length > 0;
+    public ExerciseSetViewModel Set { get; }
 
     public IReadOnlyList<DifficultyLevel> Levels { get; } = Enum.GetValues<DifficultyLevel>();
     public IReadOnlyList<GrammarTopic> Topics { get; } = GrammarTopic.All;
-    public IReadOnlyList<ExerciseDefinition> Types { get; } = [.. ExerciseDefinition.All];
-    public IReadOnlyList<int> Counts { get; } = [3, 5, ExerciseGenerationRequest.MaximumCount];
+    public IReadOnlyList<ExerciseDefinition> Types { get; } = ExerciseDefinition.TopicBased;
+    public IReadOnlyList<int> Counts { get; } = [3, 5, 10, 15, ExerciseGenerationRequest.MaximumCount];
     public int MaximumInstructionsLength => ExerciseGenerationRequest.MaximumInstructionsLength;
     public int MaximumAnswerLength => AnswerEvaluationRequest.MaximumAnswerLength;
 
@@ -101,49 +76,114 @@ public partial class ExerciseViewModel : ObservableObject
     [ObservableProperty]
     public partial string CustomInstructions { get; set; } = string.Empty;
 
+    /// <summary>The value of <see cref="Domain.Enums.TenseMode"/>. A ComboBox binds to it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMyChoice), nameof(TenseWarning), nameof(HasTenseWarning))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    public partial int TenseModeIndex { get; set; } = (int)TenseMode.ModelChoice;
+
+    public IReadOnlyList<TenseOptionViewModel> PresentTenses { get; }
+    public IReadOnlyList<TenseOptionViewModel> PastTenses { get; }
+    public IReadOnlyList<TenseOptionViewModel> FutureTenses { get; }
+
+    public bool HasTenses => SelectedTopic.SupportedTenses.Count > 0;
+    public bool HasPresentTenses => PresentTenses.Any(option => option.IsSupported);
+    public bool HasPastTenses => PastTenses.Any(option => option.IsSupported);
+    public bool HasFutureTenses => FutureTenses.Any(option => option.IsSupported);
+    public bool IsMyChoice => HasTenses && TenseModeIndex == (int)TenseMode.Selected;
+
+    /// <summary>Why "My choice" cannot create exercises. Empty when it can.</summary>
+    public string TenseWarning =>
+        !IsMyChoice || SupportedOptions.Count(option => option.IsSelected) >= MinimumTenses ? string.Empty
+        // With one tense, the answer of "Select the tense" is always the same.
+        : MinimumTenses > 1 ? "Select at least two tenses for this exercise type."
+        : AllTenseOptions.Any(option => option.IsSelected)
+            ? "None of your selected tenses fits this topic. Select at least one tense."
+            : "Select at least one tense.";
+
+    private int MinimumTenses => SelectedType.Type == ExerciseType.SelectCorrectTense ? 2 : 1;
+
+    public bool HasTenseWarning => TenseWarning.Length > 0;
+
+    private IEnumerable<TenseOptionViewModel> AllTenseOptions => [.. PresentTenses, .. PastTenses, .. FutureTenses];
+
+    private IEnumerable<TenseOptionViewModel> SupportedOptions => AllTenseOptions.Where(option => option.IsSupported);
+
+    [ObservableProperty]
+    public partial string ProgressText { get; private set; } = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string Message { get; private set; } = string.Empty;
 
     public bool HasMessage => Message.Length > 0;
 
-    /// <summary>On the page and not in the item, because a save can fail after the user left the exercise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSaveMessage))]
-    public partial string SaveMessage { get; private set; } = string.Empty;
-
-    public bool HasSaveMessage => SaveMessage.Length > 0;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasExercises), nameof(ExerciseCount))]
-    public partial IReadOnlyList<ExerciseItemViewModel> Exercises { get; private set; } = [];
-
-    public bool HasExercises => Exercises.Count > 0;
-    public int ExerciseCount => Exercises.Count;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ProgressText), nameof(CompletedCount), nameof(NextText), nameof(HasCurrent))]
-    public partial ExerciseItemViewModel? Current { get; private set; }
-
-    public bool HasCurrent => Current is not null;
-
-    public int CompletedCount => Exercises.Count(item => item.IsEvaluated);
-
-    public string ProgressText => Current is null
-        ? $"Finished: {CorrectCount} of {Exercises.Count} correct"
-        : $"Exercise {CurrentIndex + 1} of {Exercises.Count} · {CorrectCount} correct";
-
-    public string NextText => CurrentIndex == Exercises.Count - 1 ? "Finish" : "Next";
-
-    private int CurrentIndex => Current is null ? Exercises.Count : Exercises.ToList().IndexOf(Current);
-
-    private int CorrectCount => Exercises.Count(item => item.Evaluation?.Verdict.IsCorrect() == true);
-
     partial void OnSelectedLevelChanged(DifficultyLevel value) => MarkChosen(Options.Level);
 
-    partial void OnSelectedTopicChanged(GrammarTopic value) => MarkChosen(Options.Topic);
+    partial void OnSelectedTopicChanged(GrammarTopic value)
+    {
+        MarkChosen(Options.Topic);
+        ShowSupportedTenses();
+        OnPropertyChanged(nameof(HasTenses));
+        OnPropertyChanged(nameof(HasPresentTenses));
+        OnPropertyChanged(nameof(HasPastTenses));
+        OnPropertyChanged(nameof(HasFutureTenses));
+        OnPropertyChanged(nameof(IsMyChoice));
+        OnTenseSelectionChanged();
+    }
 
-    partial void OnSelectedTypeChanged(ExerciseDefinition value) => MarkChosen(Options.Type);
+    partial void OnTenseModeIndexChanged(int value) => MarkChosen(Options.TenseMode);
+
+    private List<TenseOptionViewModel> CreateTenseOptions(TenseTime time) => GrammarTense.All
+        .Where(tense => tense.Time == time)
+        .Select(tense => new TenseOptionViewModel(tense, () =>
+        {
+            MarkChosen(Options.Tenses);
+            OnTenseSelectionChanged();
+        }))
+        .ToList();
+
+    private void ShowSupportedTenses()
+    {
+        foreach (var option in AllTenseOptions)
+        {
+            option.IsSupported = SelectedTopic.SupportedTenses.Contains(option.Tense);
+        }
+    }
+
+    private void OnTenseSelectionChanged()
+    {
+        OnPropertyChanged(nameof(TenseWarning));
+        OnPropertyChanged(nameof(HasTenseWarning));
+        GenerateCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void SelectAllTenses() => SetSupportedTenses(true);
+
+    [RelayCommand]
+    private void ClearTenses() => SetSupportedTenses(false);
+
+    private void SetSupportedTenses(bool isSelected)
+    {
+        foreach (var option in SupportedOptions)
+        {
+            option.IsSelected = isSelected;
+        }
+    }
+
+    private IReadOnlyList<GrammarTense> GetRequestedTenses() => (TenseMode)TenseModeIndex switch
+    {
+        TenseMode.Random => SelectedTopic.SupportedTenses,
+        TenseMode.Selected => SupportedOptions.Where(option => option.IsSelected).Select(option => option.Tense).ToList(),
+        _ => []
+    };
+
+    partial void OnSelectedTypeChanged(ExerciseDefinition value)
+    {
+        MarkChosen(Options.Type);
+        OnTenseSelectionChanged();
+    }
 
     partial void OnSelectedCountChanged(int value) => MarkChosen(Options.Count);
 
@@ -157,7 +197,7 @@ public partial class ExerciseViewModel : ObservableObject
         }
     }
 
-    private bool CanGenerate() => Runtime.Status.State == RuntimeState.Ready;
+    private bool CanGenerate() => _runtime.Status.State == RuntimeState.Ready && !HasTenseWarning;
 
     /// <summary>Called each time the page is shown.</summary>
     [RelayCommand]
@@ -168,8 +208,6 @@ public partial class ExerciseViewModel : ObservableObject
         {
             await LoadProfileAsync();
         }
-
-        await LoadSelectedModelAsync();
     }
 
     /// <summary>
@@ -191,20 +229,8 @@ public partial class ExerciseViewModel : ObservableObject
 
         SelectedLevel = level ?? SelectedLevel;
         SelectedTopic = Topics.FirstOrDefault(topic => topic.Id == topicId) ?? SelectedTopic;
-        SelectedType = type is { } value ? ExerciseDefinition.Get(value) : SelectedType;
+        SelectedType = type is { } value ? Types.FirstOrDefault(item => item.Type == value) ?? SelectedType : SelectedType;
         SelectedCount = count is { } number && Counts.Contains(number) ? number : SelectedCount;
-    }
-
-    [RelayCommand]
-    private async Task RunSelectedModelAsync()
-    {
-        if (_selectedModelId is not { } modelId)
-        {
-            return;
-        }
-
-        Message = string.Empty;
-        AddMessage(await _runtimeManager.TryStartAsync(modelId));
     }
 
     private async Task LoadProfileAsync()
@@ -251,12 +277,25 @@ public partial class ExerciseViewModel : ObservableObject
 
             if (IsFree(Options.Type))
             {
-                SelectedType = ExerciseDefinition.Get(profile.ExerciseType);
+                SelectedType = Types.FirstOrDefault(item => item.Type == profile.ExerciseType) ?? SelectedType;
             }
 
             if (IsFree(Options.Count) && Counts.Contains(profile.ExerciseCount))
             {
                 SelectedCount = profile.ExerciseCount;
+            }
+
+            if (IsFree(Options.TenseMode) && Enum.IsDefined(profile.TenseMode))
+            {
+                TenseModeIndex = (int)profile.TenseMode;
+            }
+
+            if (IsFree(Options.Tenses))
+            {
+                foreach (var option in AllTenseOptions)
+                {
+                    option.IsSelected = profile.SelectedTenses.Contains(option.Tense.Id);
+                }
             }
 
             if (IsFree(Options.Instructions))
@@ -272,48 +311,15 @@ public partial class ExerciseViewModel : ObservableObject
         }
     }
 
-    private async Task LoadSelectedModelAsync()
-    {
-        try
-        {
-            // The model that was ready last is newer than the stored one, which can still be saving.
-            var chosenId = Runtime.LastReadyModelId;
-            var id = chosenId
-                ?? (await _settingsStore.GetUserSettingsAsync(CancellationToken.None)).SelectedModelId;
-            var text = string.Empty;
-            if (id is not null && await _modelManager.IsModelInstalledAsync(id))
-            {
-                var models = await _modelCatalog.GetModelsAsync();
-                if (models.FirstOrDefault(model => model.ModelId == id) is { } model)
-                {
-                    text = $"Run {model.DisplayName}";
-                }
-            }
-
-            // A choice that changed during this load has its own load.
-            if (chosenId != Runtime.LastReadyModelId)
-            {
-                return;
-            }
-
-            _selectedModelId = id;
-            RunModelText = text;
-        }
-        catch (Exception exception)
-        {
-            // Only the shortcut is missing. The user can still run a model on the AI Models page.
-            _logger.LogError(exception, "The selected model could not be read");
-            RunModelText = string.Empty;
-        }
-    }
-
     private LearningProfile CreateProfile() => new()
     {
         Level = SelectedLevel,
         TopicId = SelectedTopic.Id,
         ExerciseType = SelectedType.Type,
         ExerciseCount = SelectedCount,
-        CustomInstructions = CustomInstructions
+        CustomInstructions = CustomInstructions,
+        TenseMode = (TenseMode)TenseModeIndex,
+        SelectedTenses = AllTenseOptions.Where(option => option.IsSelected).Select(option => option.Tense.Id).ToList()
     };
 
     /// <summary>Handles every error, because no caller waits for it.</summary>
@@ -364,6 +370,20 @@ public partial class ExerciseViewModel : ObservableObject
                 generation);
         }
 
+        var count = SelectedCount;
+        var tenses = GetRequestedTenses();
+        // A smaller set than the pool does not use every tense.
+        IReadOnlyList<GrammarTense> chosenTenses =
+            TenseModeIndex == (int)TenseMode.Selected && count >= tenses.Count ? tenses : [];
+        ProgressText = $"Ready: 0 of {count}";
+        var progress = new Progress<int>(ready =>
+        {
+            // A late report of an older generation does not replace the current text.
+            if (generation == _generation)
+            {
+                ProgressText = $"Ready: {ready} of {count}";
+            }
+        });
         try
         {
             var result = await _aiService.GenerateExercisesAsync(
@@ -372,27 +392,21 @@ public partial class ExerciseViewModel : ObservableObject
                     Level = SelectedLevel,
                     Topic = SelectedTopic,
                     Type = SelectedType.Type,
-                    Count = SelectedCount,
-                    CustomInstructions = CustomInstructions
+                    Count = count,
+                    CustomInstructions = CustomInstructions,
+                    Tenses = tenses
                 },
-                cancellationToken);
+                cancellationToken,
+                progress);
 
-            Current?.CancelOperations();
-            Exercises = result.Exercises
-                .Select(exercise => new ExerciseItemViewModel(
-                    exercise, _aiService, _learningService, OnEvaluated, OnSaveFailed, _logger))
-                .ToList();
-            Current = Exercises[0];
-            SaveMessage = string.Empty;
-            if (result.Exercises.Count < result.RequestedCount)
+            Set.Show(result, AddMessage);
+            var missing = chosenTenses.Except(result.Exercises.Select(exercise => exercise.Tense!)).ToList();
+            // After a failure of the AI engine, a missing tense says nothing about the quality.
+            if (result.Error is null && missing.Count > 0)
             {
-                AddMessage($"Only {result.Exercises.Count} of {result.RequestedCount} exercises passed the quality check.");
+                AddMessage(
+                    $"No exercise in {string.Join(", ", missing.Select(tense => tense.Name))} passed the quality check.");
             }
-
-            _ = SaveInBackgroundAsync(
-                () => _learningService.SaveExercisesAsync(result.Exercises, CancellationToken.None),
-                StorageMessages.ExercisesNotSaved,
-                generation);
         }
         catch (OperationCanceledException)
         {
@@ -405,22 +419,5 @@ public partial class ExerciseViewModel : ObservableObject
                 ? "The model could not create good exercises. Try again, or select another topic or a larger model."
                 : RuntimeMessages.GetError(exception.Error));
         }
-    }
-
-    [RelayCommand]
-    private void Next()
-    {
-        Current?.CancelOperations();
-        SaveMessage = string.Empty;
-        var next = CurrentIndex + 1;
-        Current = next < Exercises.Count ? Exercises[next] : null;
-    }
-
-    private void OnSaveFailed(string message) => SaveMessage = message;
-
-    private void OnEvaluated()
-    {
-        OnPropertyChanged(nameof(ProgressText));
-        OnPropertyChanged(nameof(CompletedCount));
     }
 }

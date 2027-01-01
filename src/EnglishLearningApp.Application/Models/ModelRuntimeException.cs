@@ -10,7 +10,8 @@ public enum ModelRuntimeError
     Busy,
     NotReady,
     ContextTooLong,
-    InvalidResponse
+    InvalidResponse,
+    MissingDependency
 }
 
 /// <summary>An expected runtime failure. The UI maps <see cref="Error"/> to a message.</summary>

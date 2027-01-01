@@ -7,9 +7,11 @@ namespace EnglishLearningApp.Application.Interfaces;
 /// </summary>
 public interface IAIService
 {
+    /// <param name="progress">Receives the number of accepted exercises during the generation.</param>
     Task<ExerciseGenerationResult> GenerateExercisesAsync(
         ExerciseGenerationRequest request,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        IProgress<int>? progress = null);
 
     Task<AnswerEvaluationResult> EvaluateAnswerAsync(
         AnswerEvaluationRequest request,

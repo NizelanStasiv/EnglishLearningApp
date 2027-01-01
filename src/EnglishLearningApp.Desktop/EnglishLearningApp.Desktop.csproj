@@ -10,6 +10,15 @@
     <WindowsPackageType>None</WindowsPackageType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RootNamespace>EnglishLearningApp.Desktop</RootNamespace>
+    <Version>1.0.0</Version>
+    <!-- Makes publish include EnglishLearningApp.Desktop.pri. Without it the published app does not start. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+  </PropertyGroup>
+
+  <!-- The released app must run on a computer without the .NET and Windows App SDK runtimes. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
   </PropertyGroup>
 
   <ItemGroup>

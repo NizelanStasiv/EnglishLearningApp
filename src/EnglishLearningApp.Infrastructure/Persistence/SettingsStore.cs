@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Domain.Learning;
@@ -34,6 +35,8 @@ internal sealed class SettingsStore(LearningDatabase database) : ISettingsStore
                 entity.ExerciseType = profile.ExerciseType.ToString();
                 entity.ExerciseCount = profile.ExerciseCount;
                 entity.CustomInstructions = profile.CustomInstructions;
+                entity.TenseMode = profile.TenseMode.ToString();
+                entity.SelectedTensesJson = JsonSerializer.Serialize(profile.SelectedTenses);
                 await context.SaveChangesAsync(token);
             },
             cancellationToken);
@@ -105,7 +108,25 @@ internal sealed class SettingsStore(LearningDatabase database) : ISettingsStore
                 ? type
                 : defaults.ExerciseType,
             ExerciseCount = entity.ExerciseCount,
-            CustomInstructions = entity.CustomInstructions
+            CustomInstructions = entity.CustomInstructions,
+            TenseMode = StoredEnum.TryParse(entity.TenseMode, out TenseMode tenseMode)
+                ? tenseMode
+                : defaults.TenseMode,
+            SelectedTenses = ToTenseIds(entity.SelectedTensesJson)
         };
+    }
+
+    // Unknown ids stay, like an unknown topic id. Broken JSON gives the default, which is no tenses.
+    private static IReadOnlyList<string> ToTenseIds(string json)
+    {
+        try
+        {
+            var ids = JsonSerializer.Deserialize<List<string?>>(json);
+            return ids?.OfType<string>().ToList() ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 }

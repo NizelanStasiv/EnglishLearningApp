@@ -26,6 +26,7 @@ public partial class DashboardViewModel(
     ISettingsStore settingsStore,
     RuntimeViewModel runtime,
     ExerciseViewModel exercises,
+    PracticeModeState practiceMode,
     INavigationService navigationService,
     ILogger<DashboardViewModel> logger) : ObservableObject
 {
@@ -140,6 +141,7 @@ public partial class DashboardViewModel(
     private async Task PracticeAsync(DifficultyLevel level, string topicId)
     {
         await exercises.SetOptionsAsync(level, topicId);
+        practiceMode.Mode = ExerciseMode.Grammar;
         navigationService.NavigateTo(PageKeys.Exercise);
     }
 

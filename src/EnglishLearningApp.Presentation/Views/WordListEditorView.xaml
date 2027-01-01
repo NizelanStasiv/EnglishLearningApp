@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="EnglishLearningApp.Presentation.Views.WordListEditorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///EnglishLearningApp.Presentation/Styles/CardStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource CardStyle}">
+        <StackPanel Spacing="12">
+            <TextBlock AutomationProperties.AutomationId="EditorTitle"
+                       AutomationProperties.HeadingLevel="Level2"
+                       Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBox x:Name="NameBox"
+                     Header="Name"
+                     AutomationProperties.AutomationId="EditorName"
+                     MaxLength="{x:Bind ViewModel.MaximumNameLength}"
+                     Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox Header="Words, one on each line: word - translation"
+                     AutomationProperties.AutomationId="EditorText"
+                     PlaceholderText="look up - шукати (у словнику)"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="160"
+                     MaxHeight="320"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     IsSpellCheckEnabled="False"
+                     MaxLength="{x:Bind ViewModel.MaximumTextLength}"
+                     IsReadOnly="{x:Bind ViewModel.IsTranslating, Mode=OneWay}"
+                     Text="{x:Bind ViewModel.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock AutomationProperties.AutomationId="EditorSummary"
+                       Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
+                       Style="{StaticResource CardDetailStyle}" />
+            <TextBlock Text="Words without a translation are not in the Memorize mode."
+                       Style="{StaticResource CardDetailStyle}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                     Visibility="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                     IsClosable="False"
+                     Severity="Warning"
+                     Title="Lines with problems">
+                <InfoBar.Content>
+                    <ScrollViewer MaxHeight="160">
+                        <TextBlock AutomationProperties.AutomationId="EditorProblems"
+                                   Text="{x:Bind ViewModel.ProblemsText, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,12" />
+                    </ScrollViewer>
+                </InfoBar.Content>
+            </InfoBar>
+            <InfoBar AutomationProperties.AutomationId="EditorMessage"
+                     IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                     Visibility="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                     IsClosable="False"
+                     Severity="Error"
+                     Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Add missing translations"
+                        AutomationProperties.AutomationId="EditorTranslate"
+                        Command="{x:Bind ViewModel.TranslateCommand}" />
+                <Button Content="Stop"
+                        AutomationProperties.AutomationId="EditorTranslateCancel"
+                        AutomationProperties.Name="Stop translation"
+                        Command="{x:Bind ViewModel.TranslateCancelCommand}"
+                        Visibility="{x:Bind ViewModel.IsTranslating, Mode=OneWay}" />
+            </StackPanel>
+            <TextBlock Text="Translations need a running model. Check them before you save."
+                       Style="{StaticResource CardCaptionStyle}" />
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsTranslating, Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Save list"
+                        AutomationProperties.AutomationId="EditorSave"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Command="{x:Bind ViewModel.SaveCommand}" />
+                <Button Content="Close"
+                        AutomationProperties.AutomationId="EditorClose"
+                        Command="{x:Bind ViewModel.CloseCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

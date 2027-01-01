@@ -81,9 +81,11 @@ internal sealed class LearningHistory(LearningDatabase database, ILogger<Learnin
                 await context.Set<AttemptMistakeEntity>().ExecuteDeleteAsync(token);
                 var attempts = await context.Attempts.ExecuteDeleteAsync(token);
                 var exercises = await context.Exercises.ExecuteDeleteAsync(token);
+                var memorized = await context.MemorizationProgress.ExecuteDeleteAsync(token);
                 await transaction.CommitAsync(token);
                 logger.LogInformation(
-                    "Cleared the history: {Attempts} attempts, {Exercises} exercises", attempts, exercises);
+                    "Cleared the history: {Attempts} attempts, {Exercises} exercises, {Memorized} memorized items",
+                    attempts, exercises, memorized);
             },
             cancellationToken);
 

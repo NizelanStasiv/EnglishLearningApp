@@ -20,6 +20,8 @@ internal sealed class LearningProfileEntity
     public string ExerciseType { get; set; } = string.Empty;
     public int ExerciseCount { get; set; }
     public string CustomInstructions { get; set; } = string.Empty;
+    public string TenseMode { get; set; } = string.Empty;
+    public string SelectedTensesJson { get; set; } = "[]";
 }
 
 internal sealed class ExerciseEntity
@@ -58,4 +60,35 @@ internal sealed class AttemptMistakeEntity
     public string? Actual { get; set; }
     public string? Expected { get; set; }
     public string? Comment { get; set; }
+}
+
+internal sealed class WordListEntity
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public List<WordListItemEntity> Items { get; set; } = [];
+}
+
+internal sealed class WordListItemEntity
+{
+    public Guid ListId { get; set; }
+
+    /// <summary>Keeps the order of the words.</summary>
+    public int Position { get; set; }
+
+    public string English { get; set; } = string.Empty;
+    public string? Translation { get; set; }
+}
+
+/// <summary>
+/// Has no relation to the word lists, because the keys of the built-in lists belong to no stored row.
+/// </summary>
+internal sealed class MemorizationProgressEntity
+{
+    public string Key { get; set; } = string.Empty;
+    public int Box { get; set; }
+    public DateTimeOffset DueAt { get; set; }
+    public DateTimeOffset LastReviewedAt { get; set; }
+    public int CorrectCount { get; set; }
+    public int WrongCount { get; set; }
 }

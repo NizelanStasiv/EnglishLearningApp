@@ -1,6 +1,9 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using EnglishLearningApp.Presentation;
 using EnglishLearningApp.Presentation.Services;
 
@@ -64,7 +67,41 @@ public sealed partial class MainWindow : Window
         {
             // The selection event navigates to the current page, which does nothing.
             NavigationViewControl.SelectedItem = item;
+
+            // A selection in the menu is already set here, so this page opened from code.
+            if (ContentFrame.Content is FrameworkElement page)
+            {
+                page.Loaded += OnPageOpenedFromCode;
+            }
         }
+    }
+
+    // The control that opened the page is gone, and the focus would go to the menu button.
+    private void OnPageOpenedFromCode(object sender, RoutedEventArgs e)
+    {
+        var page = (FrameworkElement)sender;
+        page.Loaded -= OnPageOpenedFromCode;
+
+        // Low priority lets the page focus an input first.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (ReferenceEquals(ContentFrame.Content, page)
+                && !IsInside(FocusManager.GetFocusedElement(page.XamlRoot) as DependencyObject, page)
+                && FocusManager.FindFirstFocusableElement(page) is UIElement first)
+            {
+                first.Focus(FocusState.Programmatic);
+            }
+        });
+    }
+
+    private static bool IsInside(DependencyObject? element, DependencyObject parent)
+    {
+        while (element is not null && !ReferenceEquals(element, parent))
+        {
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return element is not null;
     }
 
     private void NavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

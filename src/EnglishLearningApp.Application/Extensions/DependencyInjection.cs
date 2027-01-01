@@ -1,6 +1,7 @@
 using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Services;
 using EnglishLearningApp.Application.Services.Learning;
+using EnglishLearningApp.Application.Services.Memorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -19,6 +20,10 @@ public static class DependencyInjection
         services.AddSingleton<IAIService, AIService>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ILearningService, LearningService>();
+        services.AddSingleton<IWordTranslator, WordTranslator>();
+        services.TryAddSingleton(Random.Shared);
+        // The storage of the progress comes from Infrastructure.
+        services.AddSingleton<IMemorizationService, MemorizationService>();
 
         return services;
     }

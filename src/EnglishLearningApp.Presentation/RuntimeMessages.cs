@@ -27,6 +27,8 @@ internal static class RuntimeMessages
         ModelRuntimeError.Busy => "The AI engine is busy. Wait until the current operation ends.",
         ModelRuntimeError.NotReady => "Run a model first.",
         ModelRuntimeError.ContextTooLong => "The text is too long for this model.",
+        ModelRuntimeError.MissingDependency => "A Windows component is missing. "
+            + "Install the Microsoft Visual C++ Redistributable (x64) from Microsoft, or reinstall the app.",
         _ => "The model returned an answer that the application cannot read. Try again."
     };
 

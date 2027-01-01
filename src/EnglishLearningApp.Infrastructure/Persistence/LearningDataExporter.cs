@@ -6,6 +6,7 @@ using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Models;
 using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Domain.Learning;
+using EnglishLearningApp.Domain.Memorization;
 using Microsoft.Extensions.Logging;
 
 namespace EnglishLearningApp.Infrastructure.Persistence;
@@ -13,10 +14,13 @@ namespace EnglishLearningApp.Infrastructure.Persistence;
 internal sealed class LearningDataExporter(
     ILearningHistory history,
     ISettingsStore settingsStore,
+    IWordListStore wordListStore,
+    MemorizationProgressStore progressStore,
     TimeProvider timeProvider,
     ILogger<LearningDataExporter> logger) : ILearningDataExporter
 {
-    private const int FormatVersion = 1;
+    // Version 2 added the word lists and the memorization progress.
+    private const int FormatVersion = 2;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -37,11 +41,15 @@ internal sealed class LearningDataExporter(
     {
         var profile = await settingsStore.GetLearningProfileAsync(cancellationToken).ConfigureAwait(false);
         var attempts = await history.GetAttemptsAsync(null, cancellationToken).ConfigureAwait(false);
+        var wordLists = await wordListStore.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var progress = await progressStore.GetAllAsync(cancellationToken).ConfigureAwait(false);
         var file = new ExportFile(
             FormatVersion,
             timeProvider.GetUtcNow().UtcDateTime,
             profile,
-            attempts.Select(ToExport).ToList());
+            attempts.Select(ToExport).ToList(),
+            wordLists.Select(ToExport).ToList(),
+            progress.Select(ToExport).ToList());
 
         try
         {
@@ -55,7 +63,9 @@ internal sealed class LearningDataExporter(
                 StorageError.ExportFailed, "The export file could not be written.", exception);
         }
 
-        logger.LogInformation("Exported {Attempts} attempts", attempts.Count);
+        logger.LogInformation(
+            "Exported {Attempts} attempts, {WordLists} word lists, {Memorized} memorized items",
+            attempts.Count, wordLists.Count, progress.Count);
     }
 
     // The target changes only when the new content is complete.
@@ -110,12 +120,40 @@ internal sealed class LearningDataExporter(
         attempt.Verdict,
         attempt.Mistakes);
 
-    // The records fix the file format. A change of it needs a new format version.
+    private static ExportWordList ToExport(WordList list) => new(
+        list.Id,
+        list.Name,
+        list.Items.Select(item => new ExportWord(item.English, item.Translation)).ToList());
+
+    private static ExportProgress ToExport(ItemProgress progress) => new(
+        progress.Key,
+        progress.Box,
+        progress.DueAt.UtcDateTime,
+        progress.LastReviewedAt.UtcDateTime,
+        progress.CorrectCount,
+        progress.WrongCount);
+
+    // The records fix the file format. A removed or changed field needs a new format version, an added one does not.
     private sealed record ExportFile(
         int FormatVersion,
         DateTime ExportedAtUtc,
         LearningProfile? Profile,
-        IReadOnlyList<ExportAttempt> Attempts);
+        IReadOnlyList<ExportAttempt> Attempts,
+        IReadOnlyList<ExportWordList> WordLists,
+        IReadOnlyList<ExportProgress> MemorizationProgress);
+
+    // The id is part of the progress keys of the words.
+    private sealed record ExportWordList(Guid Id, string Name, IReadOnlyList<ExportWord> Items);
+
+    private sealed record ExportWord(string English, string? Translation);
+
+    private sealed record ExportProgress(
+        string Key,
+        int Box,
+        DateTime DueAtUtc,
+        DateTime LastReviewedAtUtc,
+        int CorrectCount,
+        int WrongCount);
 
     private sealed record ExportAttempt(
         DateTime CompletedAtUtc,

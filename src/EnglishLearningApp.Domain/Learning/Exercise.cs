@@ -18,4 +18,7 @@ public sealed record Exercise
     public IReadOnlyList<string> Choices { get; init; } = [];
 
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>The tense that the exercise practises. Null when no tense was requested. It is also a tag.</summary>
+    public GrammarTense? Tense { get; init; }
 }

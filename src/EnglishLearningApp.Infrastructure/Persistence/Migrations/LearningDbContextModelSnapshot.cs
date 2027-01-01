@@ -137,6 +137,14 @@ namespace EnglishLearningApp.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SelectedTensesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TenseMode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TopicId")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -147,6 +155,31 @@ namespace EnglishLearningApp.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_LearningProfile_SingleRow", "Id = 1");
                         });
+                });
+
+            modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.MemorizationProgressEntity", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Box")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("DueAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("LastReviewedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WrongCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("MemorizationProgress", (string)null);
                 });
 
             modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.UserSettingsEntity", b =>
@@ -179,6 +212,40 @@ namespace EnglishLearningApp.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.WordListEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WordLists", (string)null);
+                });
+
+            modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.WordListItemEntity", b =>
+                {
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("English")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Translation")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ListId", "Position");
+
+                    b.ToTable("WordListItems", (string)null);
+                });
+
             modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.AttemptMistakeEntity", b =>
                 {
                     b.HasOne("EnglishLearningApp.Infrastructure.Persistence.ExerciseAttemptEntity", null)
@@ -199,9 +266,23 @@ namespace EnglishLearningApp.Infrastructure.Persistence.Migrations
                     b.Navigation("Exercise");
                 });
 
+            modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.WordListItemEntity", b =>
+                {
+                    b.HasOne("EnglishLearningApp.Infrastructure.Persistence.WordListEntity", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.ExerciseAttemptEntity", b =>
                 {
                     b.Navigation("Mistakes");
+                });
+
+            modelBuilder.Entity("EnglishLearningApp.Infrastructure.Persistence.WordListEntity", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

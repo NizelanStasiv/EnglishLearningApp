@@ -78,6 +78,24 @@ public sealed class LlamaCppRuntimeTests : IDisposable
         Assert.False(await _runtime.IsRunningAsync());
     }
 
+    [Theory]
+    [InlineData(unchecked((int)0xC0000135), "", ModelRuntimeError.MissingDependency, true)]
+    [InlineData(1, "unknown model architecture", ModelRuntimeError.StartupFailed, false)]
+    [InlineData(1, "failed to allocate buffer", ModelRuntimeError.InsufficientMemory, false)]
+    public async Task Start_WhenServerExitsWithCode_ReportsMissingDllOnlyForItsCode(
+        int exitCode, string output, ModelRuntimeError expected, bool namesDll)
+    {
+        _neverHealthy = true;
+        _launcher.ExitImmediatelyWith = output;
+        _launcher.ExitCode = exitCode;
+
+        var error = await Assert.ThrowsAsync<ModelRuntimeException>(() => _runtime.StartAsync(Configuration));
+
+        Assert.Equal(expected, error.Error);
+        Assert.Equal(namesDll, error.Message.Contains("DLL is missing", StringComparison.Ordinal));
+        Assert.Equal(namesDll, error.Message.Contains("Visual C++ Redistributable", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Start_AfterTimeLimit_KillsServer()
     {
@@ -289,12 +307,13 @@ public sealed class LlamaCppRuntimeTests : IDisposable
         public IReadOnlyList<string>? Arguments { get; private set; }
         public string? ApiKey { get; private set; }
         public string? ExitImmediatelyWith { get; set; }
+        public int? ExitCode { get; set; }
 
         public ILlamaServerProcess Launch(string serverPath, IReadOnlyList<string> arguments, string apiKey)
         {
             Arguments = arguments;
             ApiKey = apiKey;
-            Process = new FakeProcess(ExitImmediatelyWith);
+            Process = new FakeProcess(ExitImmediatelyWith) { ExitCode = ExitCode };
             if (ExitImmediatelyWith is not null)
             {
                 Process.Exit();
@@ -310,6 +329,7 @@ public sealed class LlamaCppRuntimeTests : IDisposable
 
         public bool HasExited => _exited.Task.IsCompleted;
         public Task Exited => _exited.Task;
+        public int? ExitCode { get; init; }
         public IReadOnlyList<string> RecentOutput { get; } = output is null ? [] : [output];
 
         public void Exit() => _exited.TrySetResult();

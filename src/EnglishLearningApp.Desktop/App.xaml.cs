@@ -21,6 +21,10 @@ public partial class App : Microsoft.UI.Xaml.Application
 {
     private readonly IHost _host;
 
+    // The uninstaller looks for this mutex to see that the app runs. It does not limit the app to one instance.
+    // Windows releases it when the process ends. The name is also in installer/EnglishLearningApp.iss.
+    private readonly Mutex _runningMutex = new(false, "EnglishLearningApp.Desktop.Running");
+
     public App()
     {
         InitializeComponent();
@@ -35,6 +39,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 // Pages (registered here — Desktop is the composition root)
                 services.AddTransient<DashboardPage>();
                 services.AddTransient<ExercisePage>();
+                services.AddTransient<GrammarPage>();
                 services.AddTransient<LearningTopicsPage>();
                 services.AddTransient<AIModelsPage>();
                 services.AddTransient<SettingsPage>();
@@ -120,6 +125,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         var pageService = _host.Services.GetRequiredService<PageService>();
         pageService.RegisterPage<DashboardPage>(PageKeys.Dashboard);
         pageService.RegisterPage<ExercisePage>(PageKeys.Exercise);
+        pageService.RegisterPage<GrammarPage>(PageKeys.Grammar);
         pageService.RegisterPage<LearningTopicsPage>(PageKeys.LearningTopics);
         pageService.RegisterPage<AIModelsPage>(PageKeys.AIModels);
         pageService.RegisterPage<SettingsPage>(PageKeys.Settings);

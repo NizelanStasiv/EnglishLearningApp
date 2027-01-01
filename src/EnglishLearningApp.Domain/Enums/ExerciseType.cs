@@ -9,5 +9,6 @@ public enum ExerciseType
     TranslateEnglishToUkrainian = 5,
     SelectCorrectTense = 6,
     BuildSentenceFromWords = 7,
-    ExplainGrammarMistake = 8
+    ExplainGrammarMistake = 8,
+    WordsInUse = 9
 }

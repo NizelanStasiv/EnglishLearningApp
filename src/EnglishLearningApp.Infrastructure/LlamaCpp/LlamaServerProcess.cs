@@ -16,6 +16,9 @@ internal interface ILlamaServerProcess : IDisposable
     /// <summary>Completes when the process ends for any reason.</summary>
     Task Exited { get; }
 
+    /// <summary>The exit code of an ended process, or null if it is not known.</summary>
+    int? ExitCode => null;
+
     /// <summary>The last output lines, for diagnostics.</summary>
     IReadOnlyList<string> RecentOutput { get; }
 
@@ -43,8 +46,16 @@ internal sealed class LlamaServerLauncher(ILogger<LlamaServerLauncher> logger) :
         }
 
         startInfo.Environment["LLAMA_API_KEY"] = apiKey;
+
+        // The installer puts the Visual C++ runtime DLLs next to the app. The engine package has none.
+        startInfo.Environment.TryGetValue("PATH", out var path);
+        startInfo.Environment["PATH"] = AppendToPath(path, AppContext.BaseDirectory);
         return new LlamaServerProcess(startInfo, logger);
     }
+
+    /// <summary>Puts the folder at the end, so that all other folders keep their priority.</summary>
+    internal static string AppendToPath(string? path, string directory) =>
+        string.IsNullOrEmpty(path) ? directory : $"{path.TrimEnd(Path.PathSeparator)}{Path.PathSeparator}{directory}";
 }
 
 internal sealed class LlamaServerProcess : ILlamaServerProcess
@@ -82,6 +93,8 @@ internal sealed class LlamaServerProcess : ILlamaServerProcess
     public bool HasExited => _exited.Task.IsCompleted;
 
     public Task Exited => _exited.Task;
+
+    public int? ExitCode => HasExited ? _process.ExitCode : null;
 
     public IReadOnlyList<string> RecentOutput
     {

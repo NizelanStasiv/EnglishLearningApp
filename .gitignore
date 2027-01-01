@@ -41,6 +41,9 @@ ehthumbs.db
 Desktop.ini
 .DS_Store
 
+## Publish output and installer
+/artifacts/
+
 ## Models directory (large AI model files)
 /models/
 *.gguf

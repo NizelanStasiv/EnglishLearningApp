@@ -14,10 +14,12 @@ public sealed class AIService(
     ILogger<AIService> logger) : IAIService
 {
     public async Task<ExerciseGenerationResult> GenerateExercisesAsync(
-        ExerciseGenerationRequest request, CancellationToken cancellationToken = default)
+        ExerciseGenerationRequest request,
+        CancellationToken cancellationToken = default,
+        IProgress<int>? progress = null)
     {
         var language = await GetLanguageAsync(cancellationToken).ConfigureAwait(false);
-        return await exerciseGenerator.GenerateAsync(request, language, cancellationToken).ConfigureAwait(false);
+        return await exerciseGenerator.GenerateAsync(request, language, cancellationToken, progress).ConfigureAwait(false);
     }
 
     public async Task<AnswerEvaluationResult> EvaluateAnswerAsync(

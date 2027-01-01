@@ -29,6 +29,14 @@ public static class DependencyInjection
         // ViewModels
         services.AddTransient<DashboardViewModel>();
         services.AddSingleton<ExerciseViewModel>(); // Keeps the exercise set between pages
+        services.AddSingleton<PracticeModeState>();
+        services.AddSingleton<ModelShortcutViewModel>();
+        services.AddSingleton<WordsInUseViewModel>(); // Keeps the exercise set between pages
+        services.AddSingleton<MemorizeViewModel>(); // Keeps the session between pages
+        services.AddSingleton<WordListLibrary>();
+        services.AddSingleton<WordListEditorViewModel>(); // Keeps the typed text between pages
+        services.AddTransient<GrammarViewModel>();
+        services.AddTransient<MemorizationCatalogViewModel>();
         services.AddTransient<LearningTopicsViewModel>();
         services.AddSingleton<RuntimeViewModel>();
         services.AddSingleton<AIModelsViewModel>(); // Keeps downloads alive between pages

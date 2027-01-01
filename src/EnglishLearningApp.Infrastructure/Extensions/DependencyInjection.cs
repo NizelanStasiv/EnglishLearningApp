@@ -47,6 +47,9 @@ public static class DependencyInjection
         services.AddSingleton<LearningDatabase>();
         services.AddSingleton<ILearningHistory, LearningHistory>();
         services.AddSingleton<ISettingsStore, SettingsStore>();
+        services.AddSingleton<IWordListStore, WordListStore>();
+        services.AddSingleton<MemorizationProgressStore>();
+        services.AddSingleton<IMemorizationProgressStore>(sp => sp.GetRequiredService<MemorizationProgressStore>());
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ILearningDataExporter, LearningDataExporter>();
 

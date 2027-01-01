@@ -14,6 +14,7 @@ public partial class LearningTopicsViewModel(
     ILearningService learningService,
     ISettingsStore settingsStore,
     ExerciseViewModel exercises,
+    PracticeModeState practiceMode,
     INavigationService navigationService,
     ILogger<LearningTopicsViewModel> logger) : ObservableObject
 {
@@ -21,7 +22,7 @@ public partial class LearningTopicsViewModel(
 
     public IReadOnlyList<DifficultyLevel> Levels { get; } = Enum.GetValues<DifficultyLevel>();
 
-    public IReadOnlyList<ExerciseDefinition> Types { get; } = [.. ExerciseDefinition.All];
+    public IReadOnlyList<ExerciseDefinition> Types { get; } = ExerciseDefinition.TopicBased;
 
     public IReadOnlyList<TopicItemViewModel> Topics { get; } =
         GrammarTopic.All.Select(topic => new TopicItemViewModel(topic)).ToList();
@@ -78,6 +79,7 @@ public partial class LearningTopicsViewModel(
     private async Task PracticeAsync(PracticeRequest request)
     {
         await exercises.SetOptionsAsync(Level, request.TopicId, request.Type);
+        practiceMode.Mode = ExerciseMode.Grammar;
         navigationService.NavigateTo(PageKeys.Exercise);
     }
 

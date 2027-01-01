@@ -6,10 +6,10 @@ namespace EnglishLearningApp.Domain.Tests;
 public class ExerciseTypeTests
 {
     [Fact]
-    public void ExerciseType_HasEightTypes()
+    public void ExerciseType_HasNineTypes()
     {
         var values = Enum.GetValues<ExerciseType>();
 
-        Assert.Equal(8, values.Length);
+        Assert.Equal(9, values.Length);
     }
 }

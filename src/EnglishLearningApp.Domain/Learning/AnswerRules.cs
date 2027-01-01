@@ -32,10 +32,15 @@ public static class AnswerRules
             ?? WordComparison.Compare(AnswerText.GetWords(exercise.ExpectedAnswer), words);
     }
 
-    private static bool IsExpectedAnswer(Exercise exercise, IReadOnlyList<string> words) =>
-        words.SequenceEqual(AnswerText.GetWords(exercise.ExpectedAnswer))
-        // The user can type the full sentence instead of the missing words.
-        || (exercise.Question.Contains(ExerciseDefinition.Blank)
-            && words.SequenceEqual(AnswerText.GetWords(
-                exercise.Question.Replace(ExerciseDefinition.Blank, exercise.ExpectedAnswer))));
+    private static bool IsExpectedAnswer(Exercise exercise, IReadOnlyList<string> words)
+    {
+        var question = ExerciseDefinition.Get(exercise.Type).RequiresWords
+            ? ExerciseDefinition.RemoveBaseWord(exercise.Question)
+            : exercise.Question;
+        return words.SequenceEqual(AnswerText.GetWords(exercise.ExpectedAnswer))
+            // The user can type the full sentence instead of the missing words.
+            || (question.Contains(ExerciseDefinition.Blank)
+                && words.SequenceEqual(AnswerText.GetWords(
+                    question.Replace(ExerciseDefinition.Blank, exercise.ExpectedAnswer))));
+    }
 }

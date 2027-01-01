@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test Domain
+        run: dotnet test tests/EnglishLearningApp.Domain.Tests
+
+      - name: Test Application
+        run: dotnet test tests/EnglishLearningApp.Application.Tests
+
+      - name: Test Infrastructure
+        run: dotnet test tests/EnglishLearningApp.Infrastructure.Tests
+
+      - name: Get Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # ISCC.exe has no reliable file version. The uninstall entry of Inno Setup 6 has it.
+          $entry = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1' -ErrorAction SilentlyContinue
+          if ($entry -and [version]$entry.DisplayVersion -ge [version]'6.3' -and
+              (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+              Write-Host "Inno Setup $($entry.DisplayVersion) is installed."
+              exit 0
+          }
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') {
+              throw "Wrong SHA-256 of Inno Setup: $hash"
+          }
+          $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/ALLUSERS' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Inno Setup installation failed: $($process.ExitCode)" }
+
+      - name: Build installer
+        shell: pwsh
+        run: ./installer/build-installer.ps1 -Version ($env:TAG -replace '^v', '')
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "EnglishLearningApp-Setup-$($env:TAG -replace '^v', '')-x64.exe"
+          $setup = Join-Path 'artifacts' $name
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$setup.sha256" -Value "$hash  $name" -Encoding ascii
+          gh release create $env:TAG $setup "$setup.sha256" --draft --verify-tag --title "English Learning App $env:TAG" --notes "SHA-256 of ${name}: $hash"
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }

@@ -122,9 +122,12 @@ public class AIServiceTests
     [MemberData(nameof(AllTypes))]
     public async Task Generate_EveryType_HasPromptAndValidSchema(ExerciseType type)
     {
-        Respond("x", "x", "x");
+        // Two invalid responses in a row end the generation, each after three attempts.
+        Respond("x", "x", "x", "x", "x", "x");
 
-        await Assert.ThrowsAsync<ModelRuntimeException>(() => GenerateAsync(type, 1));
+        string[] words = ExerciseDefinition.Get(type).RequiresWords ? ["go"] : [];
+
+        await Assert.ThrowsAsync<ModelRuntimeException>(() => GenerateAsync(type, 1, words));
 
         using var schema = JsonDocument.Parse(_requests[0].JsonSchema!);
         Assert.Equal("object", schema.RootElement.GetProperty("type").GetString());
@@ -446,13 +449,14 @@ public class AIServiceTests
         }
     }
 
-    private Task<ExerciseGenerationResult> GenerateAsync(ExerciseType type, int count) =>
+    private Task<ExerciseGenerationResult> GenerateAsync(ExerciseType type, int count, params string[] words) =>
         CreateService().GenerateExercisesAsync(new ExerciseGenerationRequest
         {
             Level = DifficultyLevel.B1,
             Topic = GrammarTopic.All.Single(topic => topic.Id == "past-tenses"),
             Type = type,
-            Count = count
+            Count = count,
+            Words = words
         });
 
     private Task<AnswerEvaluationResult> EvaluateAsync(

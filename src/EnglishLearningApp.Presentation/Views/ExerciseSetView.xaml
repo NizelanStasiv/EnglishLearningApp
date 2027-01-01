@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="EnglishLearningApp.Presentation.Views.ExerciseSetView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="using:EnglishLearningApp.Presentation.ViewModels">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///EnglishLearningApp.Presentation/Styles/CardStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate x:Key="ExerciseTemplate" x:DataType="viewModels:ExerciseItemViewModel">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Style="{StaticResource CardCaptionStyle}">
+                            <Run Text="{x:Bind TypeName}" /><Run Text=" · " /><Run Text="{x:Bind Details}" />
+                        </TextBlock>
+                        <TextBlock Text="{x:Bind Instruction}" Style="{StaticResource CardDetailStyle}" />
+                    </StackPanel>
+                    <TextBlock AutomationProperties.AutomationId="Question"
+                               Text="{x:Bind Question}"
+                               TextWrapping="Wrap"
+                               IsTextSelectionEnabled="True"
+                               Style="{StaticResource SubtitleTextBlockStyle}" />
+
+                    <ListView AutomationProperties.AutomationId="Choices"
+                              AutomationProperties.Name="Options"
+                              ItemsSource="{x:Bind Choices}"
+                              SelectedItem="{x:Bind SelectedChoice, Mode=TwoWay}"
+                              SelectionMode="Single"
+                              IsEnabled="{x:Bind CanEdit, Mode=OneWay}"
+                              Visibility="{x:Bind HasChoices}" />
+                    <TextBox AutomationProperties.AutomationId="AnswerInput"
+                             Header="Your answer"
+                             Text="{x:Bind Answer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             MaxLength="500"
+                             TextWrapping="Wrap"
+                             IsSpellCheckEnabled="False"
+                             IsEnabled="{x:Bind CanEdit, Mode=OneWay}"
+                             Visibility="{x:Bind HasTextInput}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind CanEdit, Mode=OneWay}">
+                        <Button Content="Submit"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Command="{x:Bind SubmitCommand}" />
+                        <ProgressRing Width="20"
+                                      Height="20"
+                                      IsActive="{x:Bind SubmitCommand.IsRunning, Mode=OneWay}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8" Visibility="{x:Bind IsEvaluated, Mode=OneWay}">
+                        <InfoBar AutomationProperties.AutomationId="CorrectResult"
+                                 IsOpen="{x:Bind IsCorrect, Mode=OneWay}"
+                                 Visibility="{x:Bind IsCorrect, Mode=OneWay}"
+                                 IsClosable="False"
+                                 Severity="Success"
+                                 Title="{x:Bind VerdictText, Mode=OneWay}" />
+                        <InfoBar AutomationProperties.AutomationId="WrongResult"
+                                 IsOpen="{x:Bind IsWrong, Mode=OneWay}"
+                                 Visibility="{x:Bind IsWrong, Mode=OneWay}"
+                                 IsClosable="False"
+                                 Severity="Warning"
+                                 Title="{x:Bind VerdictText, Mode=OneWay}" />
+                        <ItemsControl ItemsSource="{x:Bind Mistakes, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{x:Bind}" TextWrapping="Wrap" Style="{StaticResource CardDetailStyle}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Visibility="{x:Bind IsWrong, Mode=OneWay}">
+                            <TextBlock Text="Correct version" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock AutomationProperties.AutomationId="CorrectedAnswer"
+                                       Text="{x:Bind CorrectedAnswer, Mode=OneWay}"
+                                       TextWrapping="Wrap"
+                                       Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                        <TextBlock AutomationProperties.AutomationId="ShortExplanation"
+                                   Text="{x:Bind ShortExplanation}"
+                                   TextWrapping="Wrap"
+                                   Style="{StaticResource BodyTextBlockStyle}" />
+                        <TextBlock AutomationProperties.AutomationId="ExerciseTense"
+                                   Text="{x:Bind TenseText}"
+                                   Visibility="{x:Bind HasTense}"
+                                   Style="{StaticResource CardDetailStyle}" />
+                        <TextBlock Text="{x:Bind SourceText, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind HasSourceText, Mode=OneWay}"
+                                   Style="{StaticResource CardCaptionStyle}" />
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="12"
+                                    Visibility="{x:Bind CanExplain, Mode=OneWay}">
+                            <Button Content="Explain my mistake" Command="{x:Bind ExplainCommand}" />
+                            <ProgressRing Width="20"
+                                          Height="20"
+                                          IsActive="{x:Bind ExplainCommand.IsRunning, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4"
+                                AutomationProperties.AutomationId="Explanation"
+                                Visibility="{x:Bind HasExplanation, Mode=OneWay}">
+                        <TextBlock Text="What was wrong" Style="{StaticResource CardCaptionStyle}" />
+                        <TextBlock Text="{x:Bind Explanation.WhatWasWrong, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="Why it was wrong" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
+                        <TextBlock Text="{x:Bind Explanation.WhyItWasWrong, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="Grammar rule" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
+                        <TextBlock Text="{x:Bind Explanation.GrammarRule, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="Examples" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
+                        <TextBlock Text="{x:Bind ExamplesText, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="What to practice" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
+                        <TextBlock Text="{x:Bind Explanation.PracticeRecommendation, Mode=OneWay}" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <InfoBar IsOpen="{x:Bind HasMessage, Mode=OneWay}"
+                             Visibility="{x:Bind HasMessage, Mode=OneWay}"
+                             IsClosable="False"
+                             Severity="Error"
+                             Message="{x:Bind Message, Mode=OneWay}" />
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.HasExercises, Mode=OneWay}">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="8">
+                <TextBlock AutomationProperties.AutomationId="Progress"
+                           AutomationProperties.LiveSetting="Polite"
+                           Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ProgressBar Maximum="{x:Bind ViewModel.ExerciseCount, Mode=OneWay}"
+                             Value="{x:Bind ViewModel.CompletedCount, Mode=OneWay}" />
+            </StackPanel>
+            <ContentControl Content="{x:Bind ViewModel.Current, Mode=OneWay}"
+                            ContentTemplate="{StaticResource ExerciseTemplate}"
+                            HorizontalContentAlignment="Stretch"
+                            IsTabStop="False"
+                            Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
+            <InfoBar AutomationProperties.AutomationId="SaveMessage"
+                     IsOpen="{x:Bind ViewModel.HasSaveMessage, Mode=OneWay}"
+                     Visibility="{x:Bind ViewModel.HasSaveMessage, Mode=OneWay}"
+                     IsClosable="False"
+                     Severity="Warning"
+                     Message="{x:Bind ViewModel.SaveMessage, Mode=OneWay}" />
+            <Button AutomationProperties.AutomationId="Next"
+                    Content="{x:Bind ViewModel.NextText, Mode=OneWay}"
+                    Command="{x:Bind ViewModel.NextCommand}"
+                    Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
+        </StackPanel>
+    </Border>
+</UserControl>

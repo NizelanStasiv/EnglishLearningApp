@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="EnglishLearningApp.Presentation.Views.GrammarExerciseView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:learning="using:EnglishLearningApp.Domain.Learning"
+    xmlns:viewModels="using:EnglishLearningApp.Presentation.ViewModels">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///EnglishLearningApp.Presentation/Styles/CardStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate x:Key="TenseTemplate" x:DataType="viewModels:TenseOptionViewModel">
+                <CheckBox AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                          Content="{x:Bind Name}"
+                          IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                          Visibility="{x:Bind IsSupported, Mode=OneWay}" />
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Narrow" />
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="850" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="OptionsGrid.RowSpacing" Value="0" />
+                        <Setter Target="LevelBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TopicBox.(Grid.Column)" Value="1" />
+                        <Setter Target="TopicBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TypeBox.(Grid.Row)" Value="0" />
+                        <Setter Target="TypeBox.(Grid.Column)" Value="2" />
+                        <Setter Target="TypeBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="CountBox.(Grid.Row)" Value="0" />
+                        <Setter Target="TopicColumn.Width" Value="3*" />
+                        <Setter Target="TypeColumn.Width" Value="3*" />
+                        <Setter Target="PastGroup.(Grid.Row)" Value="0" />
+                        <Setter Target="PastGroup.(Grid.Column)" Value="1" />
+                        <Setter Target="FutureGroup.(Grid.Row)" Value="0" />
+                        <Setter Target="FutureGroup.(Grid.Column)" Value="2" />
+                        <Setter Target="PastColumn.Width" Value="*" />
+                        <Setter Target="FutureColumn.Width" Value="*" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <StackPanel Spacing="16">
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="12">
+                <Grid x:Name="OptionsGrid" ColumnSpacing="12" RowSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="TopicColumn" Width="*" />
+                        <ColumnDefinition x:Name="TypeColumn" Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ComboBox x:Name="LevelBox"
+                              Grid.ColumnSpan="2"
+                              Header="Level"
+                              AutomationProperties.AutomationId="Level"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.Levels}"
+                              SelectedItem="{x:Bind ViewModel.SelectedLevel, Mode=TwoWay}" />
+                    <ComboBox x:Name="TopicBox"
+                              Grid.Column="2"
+                              Grid.ColumnSpan="2"
+                              Header="Topic"
+                              AutomationProperties.AutomationId="Topic"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.Topics}"
+                              SelectedItem="{x:Bind ViewModel.SelectedTopic, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="learning:GrammarTopic">
+                                <TextBlock Text="{x:Bind Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox x:Name="TypeBox"
+                              Grid.Row="1"
+                              Grid.ColumnSpan="3"
+                              Header="Exercise type"
+                              AutomationProperties.AutomationId="ExerciseType"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.Types}"
+                              SelectedItem="{x:Bind ViewModel.SelectedType, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="learning:ExerciseDefinition">
+                                <TextBlock Text="{x:Bind Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox x:Name="CountBox"
+                              Grid.Row="1"
+                              Grid.Column="3"
+                              Header="Number"
+                              AutomationProperties.AutomationId="Count"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.Counts}"
+                              SelectedItem="{x:Bind ViewModel.SelectedCount, Mode=TwoWay}" />
+                </Grid>
+                <ComboBox Header="Tenses"
+                          AutomationProperties.AutomationId="TenseMode"
+                          MinWidth="240"
+                          SelectedIndex="{x:Bind ViewModel.TenseModeIndex, Mode=TwoWay}"
+                          Visibility="{x:Bind ViewModel.HasTenses, Mode=OneWay}">
+                    <ComboBoxItem Content="Model chooses" />
+                    <ComboBoxItem Content="Random" />
+                    <ComboBoxItem Content="My choice" />
+                </ComboBox>
+                <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsMyChoice, Mode=OneWay}">
+                    <Grid ColumnSpacing="12" RowSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="PastColumn" Width="Auto" />
+                            <ColumnDefinition x:Name="FutureColumn" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel x:Name="PresentGroup"
+                                    Visibility="{x:Bind ViewModel.HasPresentTenses, Mode=OneWay}">
+                            <TextBlock Text="Present" Style="{StaticResource CardCaptionStyle}" />
+                            <ItemsControl IsTabStop="False"
+                                          ItemsSource="{x:Bind ViewModel.PresentTenses}"
+                                          ItemTemplate="{StaticResource TenseTemplate}" />
+                        </StackPanel>
+                        <StackPanel x:Name="PastGroup" Grid.Row="1"
+                                    Visibility="{x:Bind ViewModel.HasPastTenses, Mode=OneWay}">
+                            <TextBlock Text="Past" Style="{StaticResource CardCaptionStyle}" />
+                            <ItemsControl IsTabStop="False"
+                                          ItemsSource="{x:Bind ViewModel.PastTenses}"
+                                          ItemTemplate="{StaticResource TenseTemplate}" />
+                        </StackPanel>
+                        <StackPanel x:Name="FutureGroup" Grid.Row="2"
+                                    Visibility="{x:Bind ViewModel.HasFutureTenses, Mode=OneWay}">
+                            <TextBlock Text="Future" Style="{StaticResource CardCaptionStyle}" />
+                            <ItemsControl IsTabStop="False"
+                                          ItemsSource="{x:Bind ViewModel.FutureTenses}"
+                                          ItemTemplate="{StaticResource TenseTemplate}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Select all"
+                                AutomationProperties.AutomationId="TensesAll"
+                                AutomationProperties.Name="Select all tenses"
+                                Command="{x:Bind ViewModel.SelectAllTensesCommand}" />
+                        <Button Content="Clear"
+                                AutomationProperties.AutomationId="TensesClear"
+                                AutomationProperties.Name="Clear tenses"
+                                Command="{x:Bind ViewModel.ClearTensesCommand}" />
+                    </StackPanel>
+                    <InfoBar AutomationProperties.AutomationId="TenseWarning"
+                             IsOpen="{x:Bind ViewModel.HasTenseWarning, Mode=OneWay}"
+                             Visibility="{x:Bind ViewModel.HasTenseWarning, Mode=OneWay}"
+                             IsClosable="False"
+                             Severity="Informational"
+                             Message="{x:Bind ViewModel.TenseWarning, Mode=OneWay}" />
+                </StackPanel>
+                <TextBox Header="Your wishes (optional)"
+                         AutomationProperties.AutomationId="Wishes"
+                         PlaceholderText="For example: sentences about travel"
+                         MaxLength="{x:Bind ViewModel.MaximumInstructionsLength}"
+                         Text="{x:Bind ViewModel.CustomInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Create exercises"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Command="{x:Bind ViewModel.GenerateCommand}" />
+                    <Button Content="Cancel"
+                            Command="{x:Bind ViewModel.GenerateCancelCommand}"
+                            Visibility="{x:Bind ViewModel.GenerateCommand.IsRunning, Mode=OneWay}" />
+                </StackPanel>
+                <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.GenerateCommand.IsRunning, Mode=OneWay}">
+                    <TextBlock Text="The model creates the exercises and then checks them."
+                               Style="{StaticResource CardCaptionStyle}" />
+                    <TextBlock AutomationProperties.AutomationId="GenerationProgress"
+                               AutomationProperties.LiveSetting="Polite"
+                               Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" />
+                    <ProgressBar IsIndeterminate="True" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <InfoBar IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                 Visibility="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                 IsClosable="False"
+                 Severity="Warning"
+                 Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+            <ContentControl x:Name="SetHost" IsTabStop="False" HorizontalContentAlignment="Stretch" />
+        </StackPanel>
+    </Grid>
+</UserControl>

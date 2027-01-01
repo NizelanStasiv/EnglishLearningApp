@@ -16,6 +16,7 @@ public partial class SettingsViewModel(
     ILearningHistory history,
     ILearningDataExporter exporter,
     ExerciseViewModel exercises,
+    MemorizeViewModel memorization,
     RuntimeViewModel runtime,
     SerialTaskQueue saveQueue,
     IThemeService themeService,
@@ -32,7 +33,7 @@ public partial class SettingsViewModel(
 
     public IReadOnlyList<DifficultyLevel> Levels => exercises.Levels;
     public IReadOnlyList<string> TopicNames { get; } = GrammarTopic.All.Select(topic => topic.Name).ToList();
-    public IReadOnlyList<string> TypeNames { get; } = ExerciseDefinition.All.Select(type => type.Name).ToList();
+    public IReadOnlyList<string> TypeNames { get; } = ExerciseDefinition.TopicBased.Select(type => type.Name).ToList();
     public IReadOnlyList<int> Counts => exercises.Counts;
 
     [ObservableProperty]
@@ -358,13 +359,17 @@ public partial class SettingsViewModel(
         {
             var isConfirmed = await dialogService.ConfirmAsync(
                 "Clear learning history?",
-                "This deletes all your answers, mistakes and saved exercises. Statistics, topic status and "
-                + "recommendations start again.\n\nYour settings, downloaded models and AI engines stay.\n\n"
+                "This deletes all your answers, mistakes, saved exercises and memorization progress. Statistics, "
+                + "topic status, recommendations and review dates start again.\n\nYour word lists, settings, "
+                + "downloaded models and AI engines stay.\n\n"
                 + "You cannot undo this.",
                 "Clear history");
             if (isConfirmed)
             {
-                await history.ClearAsync(CancellationToken.None);
+                // An open session holds the old progress and would save it again.
+                memorization.EndSession("The session ended because the learning history was cleared.");
+                // The queue lets the progress saves that still run finish first.
+                await saveQueue.RunAsync(() => history.ClearAsync(CancellationToken.None));
                 DataSuccess = "Your learning history was cleared.";
             }
         },

@@ -24,6 +24,9 @@ internal sealed class LlamaCppRuntime(
 
     private const string CompletionPath = "v1/chat/completions";
 
+    // Windows ends a process with this code if it cannot find a DLL (STATUS_DLL_NOT_FOUND).
+    private const int DllNotFoundExitCode = unchecked((int)0xC0000135);
+
     private Session? _session;
 
     public event EventHandler? StoppedUnexpectedly;
@@ -183,7 +186,16 @@ internal sealed class LlamaCppRuntime(
     private ModelRuntimeException CreateStartupError(Session session)
     {
         var output = session.Process.RecentOutput;
-        logger.LogError("llama-server ended during startup. Output:\n{Output}", string.Join('\n', output));
+        var exitCode = session.Process.ExitCode;
+        logger.LogError("llama-server ended during startup with exit code 0x{ExitCode:X8}. Output:\n{Output}",
+            exitCode, string.Join('\n', output));
+        if (exitCode == DllNotFoundExitCode)
+        {
+            const string reason = "llama-server could not start because a required DLL is missing. "
+                + "Install the Microsoft Visual C++ Redistributable.";
+            logger.LogError(reason);
+            return new ModelRuntimeException(ModelRuntimeError.MissingDependency, reason);
+        }
 
         var isMemoryError = output.Any(line =>
             line.Contains("out of memory", StringComparison.OrdinalIgnoreCase)
