@@ -8,7 +8,8 @@ public interface IModelRecommendationEngine
         HardwareProfile profile,
         CancellationToken cancellationToken = default);
 
-    Task<ModelRecommendation> GetBestRecommendationAsync(
+    /// <summary>Returns null when no catalog model can run on this hardware.</summary>
+    Task<ModelRecommendation?> GetBestRecommendationAsync(
         HardwareProfile profile,
         CancellationToken cancellationToken = default);
 }

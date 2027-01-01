@@ -11,5 +11,7 @@ public sealed partial class AIModelsPage : Page
     {
         ViewModel = viewModel;
         InitializeComponent();
+
+        Loaded += (_, _) => ViewModel.RefreshCommand.Execute(null);
     }
 }

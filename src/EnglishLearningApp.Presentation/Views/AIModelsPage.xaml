@@ -3,13 +3,117 @@
     x:Class="EnglishLearningApp.Presentation.Views.AIModelsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="using:EnglishLearningApp.Presentation.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="32">
-        <TextBlock
-            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-            Style="{StaticResource TitleLargeTextBlockStyle}" />
-    </Grid>
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///EnglishLearningApp.Presentation/Styles/CardStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <ScrollViewer Padding="32">
+        <StackPanel Spacing="16">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                    Style="{StaticResource TitleLargeTextBlockStyle}" />
+                <Button
+                    Grid.Column="1"
+                    Content="Refresh"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.RefreshCommand}" />
+            </Grid>
+
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+
+            <InfoBar
+                IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                IsClosable="False"
+                Severity="Error"
+                Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="{x:Bind ViewModel.RecommendationSummary, Mode=OneWay}"
+                           Style="{StaticResource CardValueStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.HardwareSummary, Mode=OneWay}"
+                           Style="{StaticResource CardDetailStyle}" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Models, Mode=OneWay}" IsTabStop="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:ModelItemViewModel">
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Spacing="4">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}"
+                                                       Style="{StaticResource CardValueStyle}" />
+                                            <TextBlock Text="Recommended"
+                                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                       Visibility="{x:Bind IsRecommended, Mode=OneWay}" />
+                                            <TextBlock Text="Installed"
+                                                       Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                                       Visibility="{x:Bind IsInstalled, Mode=OneWay}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{x:Bind Details, Mode=OneWay}"
+                                                   Style="{StaticResource CardDetailStyle}" />
+                                        <TextBlock Style="{StaticResource CardDetailStyle}">
+                                            <Run Text="{x:Bind CompatibilityText, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=". " /><Run Text="{x:Bind Reason, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{x:Bind LicenseText, Mode=OneWay}"
+                                                       VerticalAlignment="Center"
+                                                       Style="{StaticResource CardCaptionStyle}" />
+                                            <HyperlinkButton Content="Source"
+                                                             NavigateUri="{x:Bind SourceUri, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <Button Content="Download"
+                                                AutomationProperties.AutomationId="{x:Bind ModelId}"
+                                                Command="{x:Bind DownloadCommand}"
+                                                Visibility="{x:Bind CanDownload, Mode=OneWay}" />
+                                        <Button Content="Stop"
+                                                Command="{x:Bind DownloadCancelCommand}"
+                                                Visibility="{x:Bind IsDownloading, Mode=OneWay}" />
+                                        <Button Content="Delete"
+                                                Command="{x:Bind DeleteCommand}"
+                                                Visibility="{x:Bind IsInstalled, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Spacing="4" Visibility="{x:Bind IsDownloading, Mode=OneWay}">
+                                    <ProgressBar Value="{x:Bind ProgressValue, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ProgressText, Mode=OneWay}"
+                                               Style="{StaticResource CardCaptionStyle}" />
+                                </StackPanel>
+
+                                <InfoBar
+                                    IsOpen="{x:Bind HasMessage, Mode=OneWay}"
+                                    IsClosable="False"
+                                    Severity="Warning"
+                                    Message="{x:Bind Message, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
 </Page>

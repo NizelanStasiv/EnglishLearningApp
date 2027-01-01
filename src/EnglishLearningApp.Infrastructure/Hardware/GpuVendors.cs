@@ -2,7 +2,7 @@ namespace EnglishLearningApp.Infrastructure.Hardware;
 
 internal static class GpuVendors
 {
-    public const string Nvidia = "NVIDIA";
+    public const string Nvidia = EnglishLearningApp.Application.Models.GpuManufacturers.Nvidia;
     public const uint NvidiaId = 0x10DE;
 
     public static string GetName(uint vendorId) => vendorId switch

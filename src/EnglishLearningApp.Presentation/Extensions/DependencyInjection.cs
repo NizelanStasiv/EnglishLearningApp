@@ -19,12 +19,15 @@ public static class DependencyInjection
                 type => sp.GetRequiredService(type)));
         services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
 
+        services.AddSingleton<DialogService>();
+        services.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
+
         // ViewModels
         services.AddTransient<ShellViewModel>();
         services.AddTransient<DashboardViewModel>();
         services.AddTransient<ExerciseViewModel>();
         services.AddTransient<LearningTopicsViewModel>();
-        services.AddTransient<AIModelsViewModel>();
+        services.AddSingleton<AIModelsViewModel>(); // Keeps downloads alive between pages
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<HardwareViewModel>();
 

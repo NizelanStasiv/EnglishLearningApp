@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnglishLearningApp.Application.Interfaces;
@@ -10,7 +9,6 @@ namespace EnglishLearningApp.Presentation.ViewModels;
 public partial class HardwareViewModel : ObservableObject
 {
     private const string Unknown = "Unknown";
-    private const double BytesPerGigabyte = 1024d * 1024 * 1024;
 
     private readonly IHardwareAnalyzer _hardwareAnalyzer;
     private readonly ILogger<HardwareViewModel> _logger;
@@ -123,8 +121,8 @@ public partial class HardwareViewModel : ObservableObject
             : string.Empty;
 
         var hasMemory = IsAvailable(HardwareComponent.Memory);
-        MemoryTotal = hasMemory ? FormatSize(profile.TotalRamBytes) : Unknown;
-        MemoryDetails = hasMemory ? $"{FormatSize(profile.AvailableRamBytes)} available" : string.Empty;
+        MemoryTotal = hasMemory ? ByteSizeFormatter.Format(profile.TotalRamBytes) : Unknown;
+        MemoryDetails = hasMemory ? $"{ByteSizeFormatter.Format(profile.AvailableRamBytes)} available" : string.Empty;
 
         Gpus = profile.Gpus.Select(ToItem).ToList();
         GpuSummary = !IsAvailable(HardwareComponent.Gpu) ? Unknown
@@ -134,9 +132,9 @@ public partial class HardwareViewModel : ObservableObject
         OperatingSystem = IsAvailable(HardwareComponent.OperatingSystem) ? profile.OperatingSystem : Unknown;
 
         var hasStorage = IsAvailable(HardwareComponent.Storage);
-        StorageAvailable = hasStorage ? $"{FormatSize(profile.AvailableDiskSpaceBytes)} available" : Unknown;
+        StorageAvailable = hasStorage ? $"{ByteSizeFormatter.Format(profile.AvailableDiskSpaceBytes)} available" : Unknown;
         StorageDetails = hasStorage
-            ? $"{FormatSize(profile.TotalDiskSpaceBytes)} total on {profile.StorageDrive}"
+            ? $"{ByteSizeFormatter.Format(profile.TotalDiskSpaceBytes)} total on {profile.StorageDrive}"
             : string.Empty;
 
         Backends = string.Join(", ", profile.AvailableBackends.Select(GetBackendName));
@@ -152,9 +150,9 @@ public partial class HardwareViewModel : ObservableObject
     private static GpuItem ToItem(GpuInfo gpu) => new(
         gpu.Model.Length > 0 ? gpu.Model : Unknown,
         gpu.Manufacturer,
-        $"{FormatSize(gpu.DedicatedMemoryBytes)} dedicated memory",
+        $"{ByteSizeFormatter.Format(gpu.DedicatedMemoryBytes)} dedicated memory",
         gpu.AvailableMemoryBytes is { } available
-            ? $"{FormatSize(available)} available"
+            ? $"{ByteSizeFormatter.Format(available)} available"
             : "Available memory: unknown");
 
     private static string GetBackendName(string backend) => backend switch
@@ -164,9 +162,6 @@ public partial class HardwareViewModel : ObservableObject
         InferenceBackends.Cpu => "CPU",
         _ => backend
     };
-
-    private static string FormatSize(long bytes) =>
-        string.Create(CultureInfo.CurrentCulture, $"{bytes / BytesPerGigabyte:F1} GB");
 }
 
 public sealed record GpuItem(string Model, string Manufacturer, string DedicatedMemory, string AvailableMemory);

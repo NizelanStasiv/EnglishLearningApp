@@ -78,11 +78,27 @@ Limitations:
 - Free VRAM is unknown for AMD and Intel GPUs, and for computers with several identical NVIDIA cards.
 - A reported backend means that its driver library is installed. It does not guarantee that a model will run.
 
+## Model Management
+
+| Part | Location | Purpose |
+|------|----------|---------|
+| `IModelCatalog` | `Infrastructure/ModelManagement/model-catalog.json` | Supported models: size, SHA-256, license, memory data |
+| `IModelRecommendationEngine` | `Application/Services` | Compares memory needs with free VRAM and RAM |
+| `IModelManager` | `Infrastructure/ModelManagement` | Downloads, verifies, lists and deletes GGUF files |
+
+- Models are stored in `%LOCALAPPDATA%\EnglishLearningApp\models`.
+- A download starts only after the user confirms the size, license and source.
+- The app downloads only GGUF files from `huggingface.co`, pinned to a repository commit, and checks the SHA-256.
+- A stopped download stays in a `.partial` file and continues later.
+- The memory estimate includes weights, KV cache for 8192 tokens, and compute buffers. The app reserves 2 GB of RAM and 0.5 GB of VRAM.
+
+To add a model, add an entry to `model-catalog.json`. `qualityRank` is an editorial order, not a benchmark result.
+
 ## Development Phases
 
 - [x] Phase 1: Foundation — solution structure, navigation, DI, basic shell
 - [x] Phase 2: Hardware Detection — CPU, RAM, GPU, VRAM, storage, OS, acceleration backends
-- [ ] Phase 3: Model Management
+- [x] Phase 3: Model Management — catalog, recommendations, download, verification, deletion
 - [ ] Phase 4: Local AI Runtime
 - [ ] Phase 5: Learning Engine
 - [ ] Phase 6: Persistence and Progress

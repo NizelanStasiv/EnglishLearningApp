@@ -12,11 +12,12 @@ public sealed partial class MainWindow : Window
 {
     private readonly INavigationService _navigationService;
 
-    public MainWindow(INavigationService navigationService)
+    public MainWindow(INavigationService navigationService, DialogService dialogService)
     {
         InitializeComponent();
 
         _navigationService = navigationService;
+        dialogService.Initialize(RootGrid);
 
         if (_navigationService is NavigationService navService)
         {
