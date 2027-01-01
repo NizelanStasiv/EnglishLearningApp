@@ -160,11 +160,18 @@ Do not commit, push, switch or create branches, merge, or open pull requests. Le
 
 # Execution Environment
 
-You run in a cloud environment on Linux. The target platform is Windows 10/11.
+You can run on a local Windows machine or in a cloud environment. The cloud runs Linux. The target platform is Windows 10/11.
 
 Before the first action that depends on .NET SDK, run `sh .claude/scripts/check-env.sh` from the repository root. Use its output to determine available tools.
 
-If `dotnet=yes`, use `dotnet build` to verify compilation. Do not run the WinUI 3 application (it requires Windows).
+If `dotnet=yes`, use `dotnet build` to verify compilation:
+
+- If `windows=yes`, build the projects that you changed and the projects that depend on them.
+- If `windows=no`, build only `src/EnglishLearningApp.Domain` and `src/EnglishLearningApp.Application`. The other projects target Windows. List their builds under "Requires local verification".
+
+If a build fails because a file is in use (MSB3021, MSB3026, MSB3027), this is not a code error. Do not stop the process. Report it to the orchestrator.
+
+Do not run the WinUI 3 application. The orchestrator or the user does visual checks.
 
 If `dotnet=no`:
 

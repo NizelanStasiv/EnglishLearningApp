@@ -11,5 +11,7 @@ public sealed partial class ExercisePage : Page
     {
         ViewModel = viewModel;
         InitializeComponent();
+
+        Loaded += (_, _) => ViewModel.LoadCommand.Execute(null);
     }
 }

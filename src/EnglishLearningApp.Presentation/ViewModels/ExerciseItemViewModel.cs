@@ -9,7 +9,12 @@ namespace EnglishLearningApp.Presentation.ViewModels;
 
 /// <summary>One exercise with the answer of the user, its evaluation and the explanation.</summary>
 public partial class ExerciseItemViewModel(
-    Exercise exercise, IAIService aiService, Action evaluated, ILogger logger) : ObservableObject
+    Exercise exercise,
+    IAIService aiService,
+    ILearningService learningService,
+    Action evaluated,
+    Action<string> saveFailed,
+    ILogger logger) : ObservableObject
 {
     public string TypeName { get; } = ExerciseDefinition.Get(exercise.Type).Name;
     public string Details { get; } = $"{exercise.Topic.Name} · {exercise.Difficulty}";
@@ -73,15 +78,33 @@ public partial class ExerciseItemViewModel(
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private Task SubmitAsync(CancellationToken cancellationToken) => RunAsync(async () =>
     {
-        Evaluation = await aiService.EvaluateAnswerAsync(
-            new AnswerEvaluationRequest(exercise, Answer), cancellationToken);
+        // The text box stays enabled during the evaluation, so the history gets the evaluated text.
+        var answer = Answer;
+        var evaluation = await aiService.EvaluateAnswerAsync(
+            new AnswerEvaluationRequest(exercise, answer), cancellationToken);
+        Evaluation = evaluation;
         evaluated();
+        await SaveAttemptAsync(answer, evaluation);
     });
 
     [RelayCommand(CanExecute = nameof(CanExplain))]
     private Task ExplainAsync(CancellationToken cancellationToken) => RunAsync(async () =>
         Explanation = await aiService.ExplainMistakeAsync(
             new ExplanationRequest(exercise, Answer, Evaluation!), cancellationToken));
+
+    private async Task SaveAttemptAsync(string answer, AnswerEvaluationResult evaluation)
+    {
+        try
+        {
+            // Not cancellable: an evaluated answer stays in the history when the user goes to another exercise.
+            await learningService.RecordAnswerAsync(exercise, answer, evaluation, CancellationToken.None);
+        }
+        catch (StorageException exception)
+        {
+            logger.LogError(exception, "The answer could not be saved");
+            saveFailed(StorageMessages.GetAnswerError(exception.Error));
+        }
+    }
 
     private async Task RunAsync(Func<Task> operation)
     {

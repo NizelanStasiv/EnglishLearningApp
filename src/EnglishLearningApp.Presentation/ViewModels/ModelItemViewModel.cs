@@ -90,22 +90,6 @@ public partial class ModelItemViewModel(
     private async Task RunAsync()
     {
         Message = string.Empty;
-        try
-        {
-            await runtimeManager.StartAsync(ModelId);
-        }
-        catch (OperationCanceledException)
-        {
-            // The user stopped the model while it was loading.
-        }
-        catch (ModelRuntimeException exception)
-        {
-            Message = RuntimeMessages.GetError(exception.Error);
-        }
-        catch (Exception)
-        {
-            // The manager already wrote the details to the log.
-            Message = RuntimeMessages.GetError(ModelRuntimeError.StartupFailed);
-        }
+        Message = await runtimeManager.TryStartAsync(ModelId);
     }
 }

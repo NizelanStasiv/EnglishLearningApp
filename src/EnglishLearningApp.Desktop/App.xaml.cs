@@ -45,6 +45,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 logging.ClearProviders();
                 logging.AddDebug();
                 logging.SetMinimumLevel(LogLevel.Debug);
+                logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
             })
             .Build();
 

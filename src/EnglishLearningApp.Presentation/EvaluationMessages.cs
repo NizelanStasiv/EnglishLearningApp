@@ -15,20 +15,22 @@ internal static class EvaluationMessages
         _ => "Incorrect"
     };
 
+    public static string GetMistakeKind(MistakeKind kind) => kind switch
+    {
+        MistakeKind.WrongChoice => "Wrong option",
+        MistakeKind.Unchanged => "You did not change the sentence",
+        MistakeKind.Spelling => "Spelling",
+        MistakeKind.Grammar => "Grammar",
+        MistakeKind.WordOrder => "Word order",
+        MistakeKind.MissingWord => "Missing word",
+        MistakeKind.ExtraWord => "Extra word",
+        MistakeKind.WrongWord => "Wrong word",
+        _ => "Meaning"
+    };
+
     public static string GetMistake(AnswerMistake mistake)
     {
-        var title = mistake.Kind switch
-        {
-            MistakeKind.WrongChoice => "Wrong option",
-            MistakeKind.Unchanged => "You did not change the sentence",
-            MistakeKind.Spelling => "Spelling",
-            MistakeKind.Grammar => "Grammar",
-            MistakeKind.WordOrder => "Word order",
-            MistakeKind.MissingWord => "Missing word",
-            MistakeKind.ExtraWord => "Extra word",
-            MistakeKind.WrongWord => "Wrong word",
-            _ => "Meaning"
-        };
+        var title = GetMistakeKind(mistake.Kind);
         var words = (string.IsNullOrWhiteSpace(mistake.Actual), string.IsNullOrWhiteSpace(mistake.Expected)) switch
         {
             (false, false) => $": {mistake.Actual} → {mistake.Expected}",

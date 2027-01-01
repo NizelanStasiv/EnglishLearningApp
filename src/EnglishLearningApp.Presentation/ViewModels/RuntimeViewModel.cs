@@ -14,18 +14,22 @@ public partial class RuntimeViewModel : ObservableObject
     private readonly IRuntimePackageManager _packageManager;
     private readonly IModelRuntimeManager _runtimeManager;
     private readonly IDialogService _dialogService;
+    private readonly ISettingsStore _settingsStore;
     private readonly ILogger<RuntimeViewModel> _logger;
+    private volatile string? _savedModelId; // A failed save clears it on another thread.
     private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
 
     public RuntimeViewModel(
         IRuntimePackageManager packageManager,
         IModelRuntimeManager runtimeManager,
         IDialogService dialogService,
+        ISettingsStore settingsStore,
         ILogger<RuntimeViewModel> logger)
     {
         _packageManager = packageManager;
         _runtimeManager = runtimeManager;
         _dialogService = dialogService;
+        _settingsStore = settingsStore;
         _logger = logger;
         Status = runtimeManager.Status;
         runtimeManager.StatusChanged += OnStatusChanged;
@@ -38,6 +42,9 @@ public partial class RuntimeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsBusy), nameof(CanStop), nameof(IsModelLoaded))]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial RuntimeStatus Status { get; private set; }
+
+    /// <summary>The model that was ready last in this session. It is known before it is saved.</summary>
+    public string? LastReadyModelId { get; private set; }
 
     public string StatusText => RuntimeMessages.GetStatus(Status);
 
@@ -137,6 +144,37 @@ public partial class RuntimeViewModel : ObservableObject
             package.IsInUse = IsActive;
         }
 
+        var readyModelId = status.State == RuntimeState.Ready ? status.ModelId : null;
+        LastReadyModelId = readyModelId ?? LastReadyModelId;
         StatusUpdated?.Invoke(this, EventArgs.Empty);
+
+        if (readyModelId is not null && readyModelId != _savedModelId)
+        {
+            _ = SaveSelectedModelAsync(readyModelId);
+        }
+    }
+
+    /// <summary>
+    /// Handles every error, because no caller waits for it. It does not continue on the UI thread, which is
+    /// blocked while the window closes, so it must not change bound properties.
+    /// </summary>
+    private async Task SaveSelectedModelAsync(string modelId)
+    {
+        _savedModelId = modelId;
+        try
+        {
+            var settings = await _settingsStore.GetUserSettingsAsync(CancellationToken.None).ConfigureAwait(false);
+            if (settings.SelectedModelId != modelId)
+            {
+                await _settingsStore.SaveUserSettingsAsync(
+                    settings with { SelectedModelId = modelId }, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            // The next time the model is ready, the save runs again.
+            _savedModelId = null;
+            _logger.LogError(exception, "The selected model could not be saved");
+        }
     }
 }

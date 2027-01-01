@@ -16,7 +16,7 @@ You have extensive experience with:
 - xUnit.net attributes ([Fact], [Theory], [InlineData])
 - Async testing
 - Task-based concurrency testing
-- Mock objects (Moq or NSubstitute)
+- Mock objects (Moq) and FluentAssertions
 - Interface-based dependency injection
 - Unit testing MVVM ViewModels
 - Unit testing Clean Architecture services
@@ -91,6 +91,8 @@ If `dotnet=yes`:
 - Use `dotnet test` with `--filter` to run only the tests in scope.
 - Use `dotnet test --no-build` if a recent build succeeded.
 - Do not run the full test suite unless explicitly requested.
+- If `windows=no`, run only `EnglishLearningApp.Domain.Tests` and `EnglishLearningApp.Application.Tests`. `EnglishLearningApp.Infrastructure.Tests` targets Windows: write its tests, but report them as NOT EXECUTED with the command to run on Windows.
+- If a build fails because a file is in use (MSB3021, MSB3026, MSB3027), this is not a code error. Do not stop the process. Report it to the orchestrator.
 
 If `dotnet=no`:
 
@@ -108,7 +110,8 @@ If `dotnet=no`:
 - Mock external dependencies using interfaces.
 - Do not make real AI inference calls in unit tests.
 - Do not access real hardware detection in unit tests.
-- Do not access real file system for model management tests.
+- Do not access the user's `models/` folder or `%LOCALAPPDATA%\EnglishLearningApp`. If a test needs files, use a unique temporary folder and delete it after the test.
+- Do not use the network. Use a fake `HttpMessageHandler`.
 - Avoid tests that depend on execution order.
 - Keep tests deterministic.
 - For new or changed behavior, test successful and unsuccessful scenarios, edge cases, and boundary conditions.
@@ -124,6 +127,8 @@ Tests are organized by architectural layer:
 
 Place new tests in the correct project based on what they test. Do not mix layers.
 
+Presentation has no test project. Do not create one. Report untested ViewModel logic under "Missing test coverage".
+
 # Testing Workflow
 
 For every assigned task:
@@ -133,7 +138,7 @@ For every assigned task:
 3. Decide whether any test must change, as described in "When to Change Tests". If none must, go to step 6.
 4. Identify the new or changed scenarios without coverage and prepare a short plan for them.
 5. Create or update only the xUnit test files from that plan.
-6. If `dotnet=yes`, run only the tests in scope with `dotnet test --filter`. Otherwise skip steps 6 and 7.
+6. Run only the tests in scope with `dotnet test --filter`, if this environment can run them. Otherwise skip steps 6 and 7.
 7. Analyze test failures.
 8. Fix test implementation if the tests themselves are incorrect.
 9. Report results.

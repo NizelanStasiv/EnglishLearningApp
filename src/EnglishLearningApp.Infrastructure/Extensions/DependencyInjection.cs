@@ -3,6 +3,8 @@ using EnglishLearningApp.Infrastructure.Downloads;
 using EnglishLearningApp.Infrastructure.Hardware;
 using EnglishLearningApp.Infrastructure.LlamaCpp;
 using EnglishLearningApp.Infrastructure.ModelManagement;
+using EnglishLearningApp.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EnglishLearningApp.Infrastructure.Extensions;
@@ -38,6 +40,12 @@ public static class DependencyInjection
         services.AddSingleton<IRuntimePackageManager>(sp => sp.GetRequiredService<LlamaCppPackageManager>());
         services.AddSingleton<ILlamaServerLauncher, LlamaServerLauncher>();
         services.AddSingleton<ILocalModelRuntime, LlamaCppRuntime>();
+
+        services.AddSingleton(LearningDatabaseOptions.Create());
+        services.AddSingleton<IDbContextFactory<LearningDbContext>, LearningDbContextFactory>();
+        services.AddSingleton<LearningDatabase>();
+        services.AddSingleton<ILearningHistory, LearningHistory>();
+        services.AddSingleton<ISettingsStore, SettingsStore>();
 
         return services;
     }

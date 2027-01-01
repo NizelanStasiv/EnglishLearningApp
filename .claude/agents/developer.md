@@ -65,7 +65,14 @@ You can run on a local Windows machine or in a cloud environment. The cloud runs
 
 Before the first action that depends on .NET SDK, run `sh .claude/scripts/check-env.sh` from the repository root. Use its output, not the environment named in the task.
 
-If `dotnet=yes`, use `dotnet build` to verify compilation. Do not attempt to run the WinUI 3 application (it requires Windows with Windows App SDK).
+If `dotnet=yes`, use `dotnet build` to verify compilation:
+
+- If `windows=yes`, build the projects that you changed and the projects that depend on them.
+- If `windows=no`, build only `src/EnglishLearningApp.Domain` and `src/EnglishLearningApp.Application`. The other projects target Windows. List their builds under "Requires local verification".
+
+If a build fails because a file is in use (MSB3021, MSB3026, MSB3027), this is not a code error. Do not stop the process. Report it to the orchestrator.
+
+Do not run the WinUI 3 application. The orchestrator or the user does visual checks.
 
 If `dotnet=no`:
 

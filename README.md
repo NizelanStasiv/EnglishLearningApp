@@ -129,6 +129,33 @@ To update llama.cpp, change the version, sizes and checksums in `LlamaCppPackage
 
 To add an exercise type, add a value to `ExerciseType`, a definition to `ExerciseDefinition` and a prompt to `ExercisePrompts`.
 
+## Learning Data
+
+The app stores the learning data in a SQLite database: `%LOCALAPPDATA%\EnglishLearningApp\learning.db`. It works offline. The app creates the database and applies migrations at the first use. The empty file `learning.db.migration-lock` in the same folder stops two app instances from migrating at the same time.
+
+| Part | Location | Purpose |
+|------|----------|---------|
+| `ILearningHistory`, `ISettingsStore` | `Infrastructure/Persistence` | Stored exercises, answers and choices of the user |
+| `ILearningService` | `Application/Services` | Saves exercises and answers, returns statistics |
+| `LearningStatistics` | `Domain/Learning` | Calculates statistics from the answers |
+
+- Stored: generated exercises, each evaluated answer with its mistakes, the last exercise setup (level, topic, type, number, wishes) and the selected model.
+- Statistics are not stored. The app calculates them from the answers: answers of today, all answers, results per topic, and mistakes that occur in at least two answers with the same topic.
+- A failed save does not stop the exercises. The app writes the details to the log. It also shows a message, except when it cannot save the selected model.
+
+Some entities of the specification are not tables, because they have another source of truth:
+
+- `GrammarTopic`: the list is in the code (`Domain/Learning`). The database stores only the topic id.
+- `InstalledModel`: the model files on disk show which models are installed.
+- `LearningProgress`: the app calculates it from the answers.
+
+To add a migration after a change of the stored entities:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/EnglishLearningApp.Infrastructure --output-dir Persistence/Migrations
+```
+
 ## Development Phases
 
 - [x] Phase 1: Foundation — solution structure, navigation, DI, basic shell
@@ -136,7 +163,7 @@ To add an exercise type, add a value to `ExerciseType`, a definition to `Exercis
 - [x] Phase 3: Model Management — catalog, recommendations, download, verification, deletion
 - [x] Phase 4: Local AI Runtime — llama.cpp packages, model loading, streaming, lifecycle states
 - [x] Phase 5: Learning Engine — exercise generation, answer evaluation, explanations in Ukrainian
-- [ ] Phase 6: Persistence and Progress
+- [x] Phase 6: Persistence and Progress — SQLite, answer history, statistics, repeated mistakes
 - [ ] Phase 7: UI Completion
 
 ## Technology Stack

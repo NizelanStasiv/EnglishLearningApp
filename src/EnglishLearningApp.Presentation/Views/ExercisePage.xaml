@@ -129,7 +129,14 @@
                      IsClosable="False"
                      Severity="Informational"
                      Title="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
-                     Message="Open AI Models and run a model to create exercises." />
+                     Message="Open AI Models and run a model to create exercises.">
+                <InfoBar.ActionButton>
+                    <Button AutomationProperties.AutomationId="RunSelectedModel"
+                            Content="{x:Bind ViewModel.RunModelText, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.RunSelectedModelCommand}"
+                            Visibility="{x:Bind ViewModel.CanRunSelectedModel, Mode=OneWay}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
 
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="12">
@@ -217,6 +224,11 @@
                                     HorizontalContentAlignment="Stretch"
                                     IsTabStop="False"
                                     Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
+                    <InfoBar AutomationProperties.AutomationId="SaveMessage"
+                             IsOpen="{x:Bind ViewModel.HasSaveMessage, Mode=OneWay}"
+                             IsClosable="False"
+                             Severity="Warning"
+                             Message="{x:Bind ViewModel.SaveMessage, Mode=OneWay}" />
                     <Button AutomationProperties.AutomationId="Next"
                             Content="{x:Bind ViewModel.NextText, Mode=OneWay}"
                             Command="{x:Bind ViewModel.NextCommand}"
