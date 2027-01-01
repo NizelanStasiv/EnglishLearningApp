@@ -8,13 +8,36 @@ using Microsoft.Extensions.Logging;
 namespace EnglishLearningApp.Presentation.ViewModels;
 
 /// <summary>Registered as a singleton so that downloads continue while the user opens other pages.</summary>
-public partial class AIModelsViewModel(
-    IHardwareAnalyzer hardwareAnalyzer,
-    IModelRecommendationEngine recommendationEngine,
-    IModelManager modelManager,
-    IDialogService dialogService,
-    ILogger<AIModelsViewModel> logger) : ObservableObject
+public partial class AIModelsViewModel : ObservableObject
 {
+    private readonly IHardwareAnalyzer _hardwareAnalyzer;
+    private readonly IModelRecommendationEngine _recommendationEngine;
+    private readonly IModelManager _modelManager;
+    private readonly IModelRuntimeManager _runtimeManager;
+    private readonly IDialogService _dialogService;
+    private readonly ILogger<AIModelsViewModel> _logger;
+
+    public AIModelsViewModel(
+        IHardwareAnalyzer hardwareAnalyzer,
+        IModelRecommendationEngine recommendationEngine,
+        IModelManager modelManager,
+        IModelRuntimeManager runtimeManager,
+        RuntimeViewModel runtime,
+        IDialogService dialogService,
+        ILogger<AIModelsViewModel> logger)
+    {
+        _hardwareAnalyzer = hardwareAnalyzer;
+        _recommendationEngine = recommendationEngine;
+        _modelManager = modelManager;
+        _runtimeManager = runtimeManager;
+        _dialogService = dialogService;
+        _logger = logger;
+        Runtime = runtime;
+        Runtime.StatusUpdated += (_, _) => MarkModelInUse();
+    }
+
+    public RuntimeViewModel Runtime { get; }
+
     [ObservableProperty]
     public partial string Title { get; set; } = "AI Models";
 
@@ -44,15 +67,16 @@ public partial class AIModelsViewModel(
         Message = string.Empty;
         try
         {
-            var profile = await hardwareAnalyzer.RefreshAsync();
-            var recommendations = await recommendationEngine.GetRecommendationsAsync(profile);
-            var best = await recommendationEngine.GetBestRecommendationAsync(profile);
-            var installed = await modelManager.GetInstalledModelsAsync();
-            Show(profile, recommendations, best, installed.Select(model => model.ModelId).ToHashSet());
+            var profile = await _hardwareAnalyzer.RefreshAsync();
+            var recommendations = await _recommendationEngine.GetRecommendationsAsync(profile);
+            var best = await _recommendationEngine.GetBestRecommendationAsync(profile);
+            var installed = await _modelManager.GetInstalledModelsAsync();
+            await Runtime.LoadPackagesAsync(profile);
+            Show(profile, recommendations, best, installed.ToDictionary(model => model.ModelId));
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Model list could not be loaded");
+            _logger.LogError(exception, "Model list could not be loaded");
             Message = "The model list could not be loaded. Select Refresh to try again.";
         }
         finally
@@ -63,7 +87,7 @@ public partial class AIModelsViewModel(
 
     private void Show(
         HardwareProfile profile, IReadOnlyList<ModelRecommendation> recommendations,
-        ModelRecommendation? best, HashSet<string> installedIds)
+        ModelRecommendation? best, Dictionary<string, LocalModel> installedModels)
     {
         var gpus = profile.Gpus.Count == 0 ? "no GPU" : string.Join(", ", profile.Gpus.Select(gpu => gpu.Model));
         HardwareSummary = $"{ByteSizeFormatter.Format(profile.AvailableRamBytes)} of RAM available · {gpus}";
@@ -78,10 +102,20 @@ public partial class AIModelsViewModel(
             {
                 var id = recommendation.Model.ModelId;
                 var item = existing.GetValueOrDefault(id)
-                    ?? new ModelItemViewModel(recommendation, modelManager, dialogService, logger);
-                item.Update(recommendation, id == best?.Model.ModelId, installedIds.Contains(id));
+                    ?? new ModelItemViewModel(
+                        recommendation, _modelManager, _runtimeManager, _dialogService, _logger);
+                item.Update(recommendation, id == best?.Model.ModelId, installedModels.GetValueOrDefault(id));
                 return item;
             })
             .ToList();
+        MarkModelInUse();
+    }
+
+    private void MarkModelInUse()
+    {
+        foreach (var model in Models)
+        {
+            model.IsInUse = Runtime.IsActive && model.ModelId == Runtime.Status.ModelId;
+        }
     }
 }

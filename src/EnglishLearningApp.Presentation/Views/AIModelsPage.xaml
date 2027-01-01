@@ -41,6 +41,94 @@
                 Severity="Error"
                 Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
 
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="AI engine" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Stop model"
+                                Command="{x:Bind ViewModel.Runtime.StopCommand}"
+                                Visibility="{x:Bind ViewModel.Runtime.CanStop, Mode=OneWay}" />
+                    </Grid>
+
+                    <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.Runtime.IsBusy, Mode=OneWay}" />
+
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Runtime.Packages, Mode=OneWay}" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:RuntimePackageItemViewModel">
+                                <StackPanel Spacing="8" Margin="0,0,0,12">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="4">
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource CardValueStyle}" />
+                                                <TextBlock Text="Installed"
+                                                           Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                                           Visibility="{x:Bind IsInstalled, Mode=OneWay}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind Details}" Style="{StaticResource CardDetailStyle}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <Button Content="Download"
+                                                    AutomationProperties.AutomationId="{x:Bind PackageId}"
+                                                    Command="{x:Bind DownloadCommand}"
+                                                    Visibility="{x:Bind CanDownload, Mode=OneWay}" />
+                                            <Button Content="Stop"
+                                                    Command="{x:Bind DownloadCancelCommand}"
+                                                    Visibility="{x:Bind IsDownloading, Mode=OneWay}" />
+                                            <Button Content="Delete"
+                                                    Command="{x:Bind DeleteCommand}"
+                                                    Visibility="{x:Bind CanDelete, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="4" Visibility="{x:Bind IsDownloading, Mode=OneWay}">
+                                        <ProgressBar Value="{x:Bind ProgressValue, Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind ProgressText, Mode=OneWay}"
+                                                   Style="{StaticResource CardCaptionStyle}" />
+                                    </StackPanel>
+                                    <InfoBar IsOpen="{x:Bind HasMessage, Mode=OneWay}"
+                                             IsClosable="False"
+                                             Severity="Warning"
+                                             Message="{x:Bind Message, Mode=OneWay}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.Runtime.IsModelLoaded, Mode=OneWay}">
+                        <TextBox Header="Test the model"
+                                 PlaceholderText="Write a question"
+                                 AutomationProperties.AutomationId="Prompt"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 MaxHeight="160"
+                                 Text="{x:Bind ViewModel.Runtime.Prompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Send"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Command="{x:Bind ViewModel.Runtime.SendCommand}" />
+                            <Button Content="Stop answer" Command="{x:Bind ViewModel.Runtime.SendCancelCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.Runtime.Answer, Mode=OneWay}"
+                                   AutomationProperties.AutomationId="Answer"
+                                   IsTextSelectionEnabled="True"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <StackPanel Spacing="4">
                 <TextBlock Text="{x:Bind ViewModel.RecommendationSummary, Mode=OneWay}"
                            Style="{StaticResource CardValueStyle}" />
@@ -75,6 +163,9 @@
                                         <TextBlock Style="{StaticResource CardDetailStyle}">
                                             <Run Text="{x:Bind CompatibilityText, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=". " /><Run Text="{x:Bind Reason, Mode=OneWay}" />
                                         </TextBlock>
+                                        <TextBlock Text="{x:Bind FolderText, Mode=OneWay}"
+                                                   Style="{StaticResource CardCaptionStyle}"
+                                                   Visibility="{x:Bind IsInstalled, Mode=OneWay}" />
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <TextBlock Text="{x:Bind LicenseText, Mode=OneWay}"
                                                        VerticalAlignment="Center"
@@ -92,9 +183,13 @@
                                         <Button Content="Stop"
                                                 Command="{x:Bind DownloadCancelCommand}"
                                                 Visibility="{x:Bind IsDownloading, Mode=OneWay}" />
-                                        <Button Content="Delete"
-                                                Command="{x:Bind DeleteCommand}"
-                                                Visibility="{x:Bind IsInstalled, Mode=OneWay}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                                    Visibility="{x:Bind CanDelete, Mode=OneWay}">
+                                            <Button Content="Run"
+                                                    Style="{StaticResource AccentButtonStyle}"
+                                                    Command="{x:Bind RunCommand}" />
+                                            <Button Content="Delete" Command="{x:Bind DeleteCommand}" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Grid>
 

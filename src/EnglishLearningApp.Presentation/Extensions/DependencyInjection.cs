@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddTransient<DashboardViewModel>();
         services.AddTransient<ExerciseViewModel>();
         services.AddTransient<LearningTopicsViewModel>();
+        services.AddSingleton<RuntimeViewModel>();
         services.AddSingleton<AIModelsViewModel>(); // Keeps downloads alive between pages
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<HardwareViewModel>();

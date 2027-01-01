@@ -44,3 +44,4 @@ Desktop.ini
 ## Models directory (large AI model files)
 /models/
 *.gguf
+*.partial

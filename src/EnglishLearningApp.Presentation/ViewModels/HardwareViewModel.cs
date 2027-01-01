@@ -137,7 +137,7 @@ public partial class HardwareViewModel : ObservableObject
             ? $"{ByteSizeFormatter.Format(profile.TotalDiskSpaceBytes)} total on {profile.StorageDrive}"
             : string.Empty;
 
-        Backends = string.Join(", ", profile.AvailableBackends.Select(GetBackendName));
+        Backends = string.Join(", ", profile.AvailableBackends.Select(RuntimeMessages.GetBackendName));
 
         if (profile.UnavailableComponents.Count > 0)
         {
@@ -155,13 +155,6 @@ public partial class HardwareViewModel : ObservableObject
             ? $"{ByteSizeFormatter.Format(available)} available"
             : "Available memory: unknown");
 
-    private static string GetBackendName(string backend) => backend switch
-    {
-        InferenceBackends.Cuda => "CUDA",
-        InferenceBackends.Vulkan => "Vulkan",
-        InferenceBackends.Cpu => "CPU",
-        _ => backend
-    };
 }
 
 public sealed record GpuItem(string Model, string Manufacturer, string DedicatedMemory, string AvailableMemory);

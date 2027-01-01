@@ -7,7 +7,8 @@ public enum ModelManagementError
     InvalidModelFile,
     UntrustedSource,
     AlreadyDownloading,
-    ModelNotFound
+    ModelNotFound,
+    FolderNotAccessible
 }
 
 /// <summary>An expected model management failure. The UI maps <see cref="Error"/> to a message.</summary>

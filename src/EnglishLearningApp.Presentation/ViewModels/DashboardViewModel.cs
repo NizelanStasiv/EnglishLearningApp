@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace EnglishLearningApp.Presentation.ViewModels;
 
-public partial class DashboardViewModel : ObservableObject
+public partial class DashboardViewModel(RuntimeViewModel runtime) : ObservableObject
 {
     [ObservableProperty]
     public partial string WelcomeMessage { get; set; } = "Welcome to English Learning App";
@@ -13,8 +13,7 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty]
     public partial int ExercisesCompletedToday { get; set; }
 
-    [ObservableProperty]
-    public partial string AiStatus { get; set; } = "Not initialized";
+    public RuntimeViewModel Runtime { get; } = runtime;
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }

@@ -56,6 +56,9 @@ public partial class App : Microsoft.UI.Xaml.Application
         ConfigureNavigation();
 
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+
+        // Disposing the host ends the AI engine process.
+        mainWindow.Closed += (_, _) => _host.Dispose();
         mainWindow.Activate();
     }
 

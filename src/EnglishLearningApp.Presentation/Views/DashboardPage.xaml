@@ -65,7 +65,8 @@
                         <TextBlock Text="AI Status"
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.AiStatus, Mode=OneWay}"
+                        <TextBlock Text="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
+                                   TextWrapping="Wrap"
                                    Style="{StaticResource SubtitleTextBlockStyle}" />
                     </StackPanel>
                 </Border>

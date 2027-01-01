@@ -7,34 +7,34 @@ using Microsoft.Extensions.Logging;
 
 namespace EnglishLearningApp.Presentation.ViewModels;
 
-/// <summary>One catalog model with its compatibility, installation state and download progress.</summary>
-public partial class ModelItemViewModel : ObservableObject
+/// <summary>One catalog model with its compatibility and installation state.</summary>
+public partial class ModelItemViewModel(
+    ModelRecommendation recommendation,
+    IModelManager modelManager,
+    IModelRuntimeManager runtimeManager,
+    IDialogService dialogService,
+    ILogger logger) : DownloadableItemViewModel(dialogService, logger)
 {
-    private readonly IModelManager _modelManager;
-    private readonly IDialogService _dialogService;
-    private readonly ILogger _logger;
-    private ModelRecommendation _recommendation;
-
-    public ModelItemViewModel(
-        ModelRecommendation recommendation, IModelManager modelManager, IDialogService dialogService, ILogger logger)
-    {
-        _recommendation = recommendation;
-        _modelManager = modelManager;
-        _dialogService = dialogService;
-        _logger = logger;
-    }
+    private ModelRecommendation _recommendation = recommendation;
+    private string _downloadFolder = string.Empty;
 
     public string ModelId => _recommendation.Model.ModelId;
 
-    public string DisplayName => _recommendation.Model.DisplayName;
+    public override string DisplayName => _recommendation.Model.DisplayName;
+
+    public override Uri SourceUri => new(_recommendation.Model.SourceUrl);
+
+    protected override long DownloadSizeBytes => _recommendation.Model.DownloadSizeBytes;
+
+    protected override string License => _recommendation.Model.License;
+
+    protected override string DownloadWarning => _recommendation.IsCompatible
+        ? string.Empty
+        : "\n\nThis model does not fit in the free memory of this computer.";
 
     public string Details =>
-        $"{_recommendation.Model.Quantization} · {ByteSizeFormatter.Format(_recommendation.Model.DownloadSizeBytes)} download"
+        $"{_recommendation.Model.Quantization} · {ByteSizeFormatter.Format(DownloadSizeBytes)} download"
         + $" · about {ByteSizeFormatter.Format(_recommendation.EstimatedMemoryUsageBytes)} of memory";
-
-    public string LicenseText => $"License: {_recommendation.Model.License}";
-
-    public Uri SourceUri => new(_recommendation.Model.SourceUrl);
 
     public string CompatibilityText => _recommendation.Compatibility switch
     {
@@ -48,123 +48,64 @@ public partial class ModelItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsRecommended { get; private set; }
 
+    /// <summary>Folder of the installed model, or an empty string.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDownload))]
-    public partial bool IsInstalled { get; private set; }
+    public partial string FolderText { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDownload))]
-    public partial bool IsDownloading { get; private set; }
-
-    public bool CanDownload => !IsInstalled && !IsDownloading;
-
-    [ObservableProperty]
-    public partial double ProgressValue { get; private set; }
-
-    [ObservableProperty]
-    public partial string ProgressText { get; private set; } = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
-    public partial string Message { get; private set; } = string.Empty;
-
-    public bool HasMessage => Message.Length > 0;
-
-    public void Update(ModelRecommendation recommendation, bool isRecommended, bool isInstalled)
+    public void Update(ModelRecommendation recommendation, bool isRecommended, LocalModel? installedModel)
     {
         _recommendation = recommendation;
         IsRecommended = isRecommended;
-        IsInstalled = isInstalled;
+        IsInstalled = installedModel is not null;
+        FolderText = installedModel is null ? string.Empty : GetFolderText(Path.GetDirectoryName(installedModel.FilePath)!);
 
         // An empty name refreshes the properties that read the recommendation.
         OnPropertyChanged(string.Empty);
     }
 
-    [RelayCommand(IncludeCancelCommand = true)]
-    private async Task DownloadAsync(CancellationToken cancellationToken)
+    protected override async Task<bool> ConfirmDownloadAsync(string title, string message)
     {
-        var model = _recommendation.Model;
-        var warning = _recommendation.IsCompatible
-            ? string.Empty
-            : "\n\nThis model does not fit in the free memory of this computer.";
-        var confirmed = await _dialogService.ConfirmAsync(
-            $"Download {model.DisplayName}?",
-            $"Size: {ByteSizeFormatter.Format(model.DownloadSizeBytes)}\nLicense: {model.License}\nSource: {model.SourceUrl}{warning}",
-            "Download");
-        if (!confirmed || cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        Message = string.Empty;
-        ProgressValue = 0;
-        ProgressText = "Starting…";
-        IsDownloading = true;
-        try
-        {
-            await _modelManager.DownloadModelAsync(
-                model, new Progress<DownloadProgress>(ShowProgress), cancellationToken);
-            IsInstalled = true;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            Message = "Download stopped. Select Download to continue from the same point.";
-        }
-        catch (Exception exception)
-        {
-            ShowError(exception);
-        }
-        finally
-        {
-            IsDownloading = false;
-        }
+        var suggestion = await modelManager.GetSuggestedFolderAsync(_recommendation.Model);
+        var folder = await DialogService.ConfirmWithFolderAsync(title, message, suggestion, "Download");
+        _downloadFolder = folder ?? string.Empty;
+        return folder is not null;
     }
+
+    protected override async Task DownloadCoreAsync(
+        IProgress<DownloadProgress> progress, CancellationToken cancellationToken)
+    {
+        await modelManager.DownloadModelAsync(_recommendation.Model, _downloadFolder, progress, cancellationToken);
+        FolderText = GetFolderText(_downloadFolder);
+    }
+
+    protected override async Task DeleteCoreAsync()
+    {
+        await modelManager.DeleteModelAsync(ModelId);
+        FolderText = string.Empty;
+    }
+
+    private static string GetFolderText(string folder) => $"Folder: {folder}";
 
     [RelayCommand]
-    private async Task DeleteAsync()
+    private async Task RunAsync()
     {
-        var confirmed = await _dialogService.ConfirmAsync(
-            $"Delete {DisplayName}?",
-            $"This frees {ByteSizeFormatter.Format(_recommendation.Model.DownloadSizeBytes)}. You can download the model again.",
-            "Delete");
-        if (!confirmed)
-        {
-            return;
-        }
-
         Message = string.Empty;
         try
         {
-            await _modelManager.DeleteModelAsync(ModelId);
-            IsInstalled = false;
+            await runtimeManager.StartAsync(ModelId);
         }
-        catch (Exception exception)
+        catch (OperationCanceledException)
         {
-            ShowError(exception);
+            // The user stopped the model while it was loading.
         }
-    }
-
-    private void ShowProgress(DownloadProgress progress)
-    {
-        ProgressValue = progress.ProgressPercentage;
-        ProgressText = progress.IsVerifying
-            ? "Checking the file…"
-            : $"{ByteSizeFormatter.Format(progress.DownloadedBytes)} of {ByteSizeFormatter.Format(progress.TotalBytes)}";
-    }
-
-    private void ShowError(Exception exception)
-    {
-        _logger.LogError(exception, "Model operation failed for {ModelId}", ModelId);
-        Message = (exception as ModelManagementException)?.Error switch
+        catch (ModelRuntimeException exception)
         {
-            ModelManagementError.InsufficientDiskSpace => "There is not enough free disk space.",
-            ModelManagementError.DownloadInterrupted =>
-                "The download was interrupted. Check the connection, then select Download to continue.",
-            ModelManagementError.InvalidModelFile => "The downloaded file is damaged and was deleted. Download it again.",
-            ModelManagementError.UntrustedSource => "The model source is not trusted.",
-            ModelManagementError.AlreadyDownloading => "This model is already downloading.",
-            ModelManagementError.ModelNotFound => "The model file was not found. Select Refresh.",
-            _ => "The operation failed. Try again."
-        };
+            Message = RuntimeMessages.GetError(exception.Error);
+        }
+        catch (Exception)
+        {
+            // The manager already wrote the details to the log.
+            Message = RuntimeMessages.GetError(ModelRuntimeError.StartupFailed);
+        }
     }
 }

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Models;
+using EnglishLearningApp.Infrastructure.Downloads;
 using EnglishLearningApp.Infrastructure.ModelManagement;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -44,7 +45,7 @@ public sealed class ModelManagerTests : IDisposable
     {
         var manager = CreateManager();
 
-        await manager.DownloadModelAsync(Model, _progress);
+        await manager.DownloadModelAsync(Model, _directory, _progress);
 
         Assert.Equal(Content, await File.ReadAllBytesAsync(FinalPath));
         Assert.False(File.Exists(PartialPath));
@@ -59,9 +60,9 @@ public sealed class ModelManagerTests : IDisposable
     public async Task Download_WhenInstalled_DoesNotContactServer()
     {
         var manager = CreateManager();
-        await manager.DownloadModelAsync(Model, _progress);
+        await manager.DownloadModelAsync(Model, _directory, _progress);
 
-        await manager.DownloadModelAsync(Model, _progress);
+        await manager.DownloadModelAsync(Model, _directory, _progress);
 
         Assert.Equal(1, _server.RequestCount);
     }
@@ -71,7 +72,7 @@ public sealed class ModelManagerTests : IDisposable
     {
         await WritePartialAsync(Content[..1000]);
 
-        await CreateManager().DownloadModelAsync(Model, _progress);
+        await CreateManager().DownloadModelAsync(Model, _directory, _progress);
 
         Assert.Equal(1000, _server.LastRangeStart);
         Assert.Equal(1000, _progress.Reports[0].DownloadedBytes);
@@ -84,7 +85,7 @@ public sealed class ModelManagerTests : IDisposable
         await WritePartialAsync(Content[..1000]);
         _server.SupportsRange = false;
 
-        await CreateManager().DownloadModelAsync(Model, _progress);
+        await CreateManager().DownloadModelAsync(Model, _directory, _progress);
 
         Assert.Equal(Content, await File.ReadAllBytesAsync(FinalPath));
     }
@@ -94,7 +95,7 @@ public sealed class ModelManagerTests : IDisposable
     {
         await WritePartialAsync(Content);
 
-        await CreateManager().DownloadModelAsync(Model, _progress);
+        await CreateManager().DownloadModelAsync(Model, _directory, _progress);
 
         Assert.Equal(0, _server.RequestCount);
         Assert.True(File.Exists(FinalPath));
@@ -123,6 +124,30 @@ public sealed class ModelManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_WhenConnectionCloses_ReconnectsAndContinues()
+    {
+        // Every response ends after 1000 bytes, so the file needs more reconnects than the retry limit.
+        _server.MaximumResponseBytes = 1000;
+
+        await CreateManager(retries: 1).DownloadModelAsync(Model, _directory, _progress);
+
+        Assert.Equal(6, _server.RequestCount);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(FinalPath));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 4)]
+    [InlineData(HttpStatusCode.NotFound, 1)]
+    public async Task Download_RetriesOnlyTemporaryServerErrors(HttpStatusCode status, int expectedRequests)
+    {
+        _server.Status = status;
+
+        await AssertFailsAsync(ModelManagementError.DownloadInterrupted, Model, CreateManager(retries: 3));
+
+        Assert.Equal(expectedRequests, _server.RequestCount);
+    }
+
+    [Fact]
     public async Task Download_WhenServerStalls_FailsAsInterrupted()
     {
         _server.StallAfterBody = true;
@@ -140,7 +165,7 @@ public sealed class ModelManagerTests : IDisposable
         var manager = CreateManager();
         using var cancellation = new CancellationTokenSource();
 
-        var download = manager.DownloadModelAsync(Model, _progress, cancellation.Token);
+        var download = manager.DownloadModelAsync(Model, _directory, _progress, cancellation.Token);
         await _server.BodySent.Task.WaitAsync(TimeSpan.FromSeconds(10));
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download);
@@ -148,7 +173,7 @@ public sealed class ModelManagerTests : IDisposable
         Assert.Equal(2000, new FileInfo(PartialPath).Length);
         _server.StallAfterBody = false;
         _server.Body = Content;
-        await manager.DownloadModelAsync(Model, _progress);
+        await manager.DownloadModelAsync(Model, _directory, _progress);
         Assert.Equal(2000, _server.LastRangeStart);
         Assert.Equal(Content, await File.ReadAllBytesAsync(FinalPath));
     }
@@ -160,7 +185,7 @@ public sealed class ModelManagerTests : IDisposable
         _server.Body = Content[..2000];
         var manager = CreateManager();
         using var cancellation = new CancellationTokenSource();
-        var first = manager.DownloadModelAsync(Model, _progress, cancellation.Token);
+        var first = manager.DownloadModelAsync(Model, _directory, _progress, cancellation.Token);
 
         await AssertFailsAsync(ModelManagementError.AlreadyDownloading, Model, manager);
 
@@ -204,7 +229,7 @@ public sealed class ModelManagerTests : IDisposable
     public async Task Delete_RemovesOnlyInstalledModel()
     {
         var manager = CreateManager();
-        await manager.DownloadModelAsync(Model, _progress);
+        await manager.DownloadModelAsync(Model, _directory, _progress);
 
         await manager.DeleteModelAsync("test-model");
 
@@ -225,10 +250,79 @@ public sealed class ModelManagerTests : IDisposable
         Assert.Equal(ModelManagementError.InvalidModelFile, error.Error);
     }
 
+    [Fact]
+    public async Task Download_ToSelectedFolder_IsFoundAfterRestart()
+    {
+        var selected = Path.Combine(_directory, "selected");
+        Assert.Equal(_directory, await CreateManager().GetSuggestedFolderAsync(Model));
+
+        await CreateManager().DownloadModelAsync(Model, selected, _progress);
+
+        var restarted = CreateManager();
+        var installed = Assert.Single(await restarted.GetInstalledModelsAsync());
+        Assert.Equal(Path.Combine(selected, "test.gguf"), installed.FilePath);
+        Assert.Equal(selected, await restarted.GetSuggestedFolderAsync(Model));
+        await restarted.DeleteModelAsync("test-model");
+        Assert.False(File.Exists(installed.FilePath));
+    }
+
+    [Fact]
+    public async Task SuggestedFolder_IsTheOneWithUnfinishedDownload()
+    {
+        var first = Path.Combine(_directory, "first");
+        _server.Body = Content[..2000];
+        var manager = CreateManager();
+        await Assert.ThrowsAsync<ModelManagementException>(() => manager.DownloadModelAsync(Model, first, _progress));
+        var other = Model with { ModelId = "other", GgufFileName = "other.gguf", DownloadUrl = "https://huggingface.co/other.gguf" };
+        await Assert.ThrowsAsync<ModelManagementException>(
+            () => manager.DownloadModelAsync(other, Path.Combine(_directory, "second"), _progress));
+
+        Assert.Equal(first, await manager.GetSuggestedFolderAsync(Model));
+    }
+
+    [Fact]
+    public async Task Download_ToUnavailableFolder_IsRejectedAndNotRemembered()
+    {
+        Directory.CreateDirectory(_directory);
+        var file = Path.Combine(_directory, "file");
+        await File.WriteAllTextAsync(file, "A file is not a folder.");
+        var manager = CreateManager();
+
+        var error = await Assert.ThrowsAsync<ModelManagementException>(
+            () => manager.DownloadModelAsync(Model, file, _progress));
+
+        Assert.Equal(ModelManagementError.FolderNotAccessible, error.Error);
+        Assert.Equal(_directory, await manager.GetSuggestedFolderAsync(Model));
+        Assert.Equal(0, _server.RequestCount);
+    }
+
+    [Fact]
+    public async Task DamagedFolderList_IsIgnored()
+    {
+        var manager = CreateManager();
+        await manager.DownloadModelAsync(Model, _directory, _progress);
+        Directory.CreateDirectory(Path.Combine(_directory, "settings"));
+        await File.WriteAllTextAsync(Path.Combine(_directory, "settings", "folders.json"), "{broken");
+
+        Assert.Single(await manager.GetInstalledModelsAsync());
+    }
+
+    [Fact]
+    public void DefaultFolder_IsInProjectOrNextToApplication()
+    {
+        var application = Path.Combine(_directory, "src", "bin");
+        Directory.CreateDirectory(application);
+
+        Assert.Equal(Path.Combine(application, "models"), ModelStorageOptions.FindDefaultFolder(application, "fallback"));
+        File.WriteAllText(Path.Combine(_directory, "EnglishLearningApp.sln"), "");
+        Assert.Equal(Path.Combine(_directory, "models"), ModelStorageOptions.FindDefaultFolder(application, "fallback"));
+        Assert.Empty(Directory.GetFileSystemEntries(application));
+    }
+
     private async Task AssertFailsAsync(ModelManagementError expected, ModelMetadata model, ModelManager? manager = null)
     {
         var error = await Assert.ThrowsAsync<ModelManagementException>(
-            () => (manager ?? CreateManager()).DownloadModelAsync(model, _progress));
+            () => (manager ?? CreateManager()).DownloadModelAsync(model, _directory, _progress));
         Assert.Equal(expected, error.Error);
     }
 
@@ -238,16 +332,26 @@ public sealed class ModelManagerTests : IDisposable
         await File.WriteAllBytesAsync(PartialPath, bytes);
     }
 
-    private ModelManager CreateManager(TimeSpan? stallTimeout = null)
+    private ModelManager CreateManager(TimeSpan? stallTimeout = null, int retries = 0)
     {
-        var options = new ModelStorageOptions
+        var options = new DownloadOptions
         {
-            Directory = _directory,
             StallTimeout = stallTimeout ?? TimeSpan.FromSeconds(30),
+            MaximumRetries = retries,
+            RetryDelay = TimeSpan.Zero,
             GetFreeDiskBytes = _ => _freeDiskBytes
         };
+        var storage = new ModelStorageOptions
+        {
+            DefaultFolder = _directory,
+            FallbackFolder = Path.Combine(_directory, "fallback"),
+            FolderListPath = Path.Combine(_directory, "settings", "folders.json")
+        };
         return new ModelManager(
-            new Catalog(), new ModelDownloader(_server, options), options, NullLogger<ModelManager>.Instance);
+            new Catalog(),
+            new FileDownloader(_server, options, NullLogger<FileDownloader>.Instance),
+            new ModelFolderStore(storage, NullLogger<ModelFolderStore>.Instance),
+            NullLogger<ModelManager>.Instance);
     }
 
     private sealed class Catalog : IModelCatalog
@@ -267,6 +371,7 @@ public sealed class ModelManagerTests : IDisposable
     {
         public byte[] Body { get; set; } = Content;
         public bool SupportsRange { get; set; } = true;
+        public int MaximumResponseBytes { get; set; } = int.MaxValue;
         public bool StallAfterBody { get; set; }
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         public int RequestCount { get; private set; }
@@ -281,7 +386,8 @@ public sealed class ModelManagerTests : IDisposable
             RequestCount++;
             LastRangeStart = request.Headers.Range?.Ranges.Single().From;
             var from = SupportsRange ? (int)(LastRangeStart ?? 0) : 0;
-            var content = new StreamContent(new BodyStream(Body[from..], StallAfterBody, BodySent));
+            var content = new StreamContent(new BodyStream(
+                Body[from..Math.Min(Body.Length, from + Math.Min(Body.Length, MaximumResponseBytes))], StallAfterBody, BodySent));
             if (from > 0)
             {
                 content.Headers.ContentRange = new ContentRangeHeaderValue(from, Body.Length - 1, Body.Length);

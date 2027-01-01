@@ -86,7 +86,9 @@ Limitations:
 | `IModelRecommendationEngine` | `Application/Services` | Compares memory needs with free VRAM and RAM |
 | `IModelManager` | `Infrastructure/ModelManagement` | Downloads, verifies, lists and deletes GGUF files |
 
-- Models are stored in `%LOCALAPPDATA%\EnglishLearningApp\models`.
+- The default folder is `models` in the project folder, or `models` next to an installed app. If that folder is read-only, the app uses `%LOCALAPPDATA%\EnglishLearningApp\models`.
+- The user can select another folder in the download dialog. The app stores the selected folders in `%LOCALAPPDATA%\EnglishLearningApp\model-folders.json`.
+- Git ignores `/models/`, `*.gguf` and `*.partial`.
 - A download starts only after the user confirms the size, license and source.
 - The app downloads only GGUF files from `huggingface.co`, pinned to a repository commit, and checks the SHA-256.
 - A stopped download stays in a `.partial` file and continues later.
@@ -94,12 +96,28 @@ Limitations:
 
 To add a model, add an entry to `model-catalog.json`. `qualityRank` is an editorial order, not a benchmark result.
 
+## Local AI Runtime
+
+| Part | Location | Purpose |
+|------|----------|---------|
+| `IModelRuntimeManager` | `Application/Services` | Lifecycle states, one operation at a time, memory check before loading |
+| `ILocalModelRuntime` | `Infrastructure/LlamaCpp` | Adapter that runs `llama-server` and uses its local HTTP API |
+| `IRuntimePackageManager` | `Infrastructure/LlamaCpp` | Installs pinned llama.cpp builds (Vulkan, CUDA, CPU) |
+
+- To run a model: open AI Models, download an AI engine, download a model, then select Run.
+- Engine builds come only from the official `ggml-org/llama.cpp` releases. The app checks the SHA-256 and stores them in `%LOCALAPPDATA%\EnglishLearningApp\runtimes`.
+- The server listens only on `127.0.0.1` with a random port and a random API key for each start.
+- The server process ends when the app closes or crashes.
+- llama.cpp selects the number of GPU layers from the free GPU memory.
+
+To update llama.cpp, change the version, sizes and checksums in `LlamaCppPackages.cs`.
+
 ## Development Phases
 
 - [x] Phase 1: Foundation — solution structure, navigation, DI, basic shell
 - [x] Phase 2: Hardware Detection — CPU, RAM, GPU, VRAM, storage, OS, acceleration backends
 - [x] Phase 3: Model Management — catalog, recommendations, download, verification, deletion
-- [ ] Phase 4: Local AI Runtime
+- [x] Phase 4: Local AI Runtime — llama.cpp packages, model loading, streaming, lifecycle states
 - [ ] Phase 5: Learning Engine
 - [ ] Phase 6: Persistence and Progress
 - [ ] Phase 7: UI Completion

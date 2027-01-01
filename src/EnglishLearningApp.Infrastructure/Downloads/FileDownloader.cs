@@ -2,38 +2,78 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using EnglishLearningApp.Application.Models;
+using Microsoft.Extensions.Logging;
 
-namespace EnglishLearningApp.Infrastructure.ModelManagement;
+namespace EnglishLearningApp.Infrastructure.Downloads;
+
+internal sealed record RemoteFile(string Url, long SizeBytes);
 
 /// <summary>
-/// Downloads a model to a partial file. It keeps the partial file after a cancellation or a network
-/// failure and continues from it on the next call.
+/// Downloads a file from a trusted source to a partial file. It keeps the partial file after a cancellation or a network
+/// failure, reconnects automatically, and continues from the partial file.
 /// </summary>
-internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, ModelStorageOptions options)
+internal sealed class FileDownloader(
+    IHttpClientFactory httpClientFactory, DownloadOptions options, ILogger<FileDownloader> logger)
 {
-    public const string HttpClientName = "ModelDownloads";
+    public const string HttpClientName = "Downloads";
 
-    private const string TrustedHost = "huggingface.co";
     private const int BufferSize = 1024 * 1024;
+    // Models are data files. Executable code comes only from the official llama.cpp releases.
+    private static readonly (string Host, string PathPrefix, string Extension)[] TrustedSources =
+    [
+        ("huggingface.co", "/", ".gguf"),
+        ("github.com", "/ggml-org/llama.cpp/releases/download/", ".zip")
+    ];
+
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(200);
 
     public async Task DownloadAsync(
-        ModelMetadata model, string partialPath, IProgress<DownloadProgress> progress, CancellationToken cancellationToken)
+        RemoteFile file, string partialPath, IProgress<DownloadProgress> progress, CancellationToken cancellationToken)
     {
-        var source = GetTrustedSource(model);
-        var existing = GetResumableLength(partialPath, model.DownloadSizeBytes);
-        EnsureDiskSpace(model.DownloadSizeBytes - existing);
-        if (existing == model.DownloadSizeBytes)
-        {
-            return;
-        }
+        var source = GetTrustedSource(file);
+        var existing = GetResumableLength(partialPath, file.SizeBytes);
+        EnsureDiskSpace(partialPath, file.SizeBytes - existing);
 
+        var retries = 0;
+        while (existing < file.SizeBytes)
+        {
+            try
+            {
+                await DownloadOnceAsync(file, source, partialPath, existing, progress, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (ModelManagementException exception) when (CanRetry(exception))
+            {
+                var received = GetResumableLength(partialPath, file.SizeBytes);
+                retries = received > existing ? 1 : retries + 1;
+                existing = received;
+                if (retries > options.MaximumRetries)
+                {
+                    throw;
+                }
+
+                logger.LogWarning(exception, "Download of {Url} stopped at {Bytes} bytes, retry {Retry}",
+                    file.Url, existing, retries);
+            }
+
+            await Task.Delay(options.RetryDelay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static bool CanRetry(ModelManagementException exception) =>
+        exception.Error == ModelManagementError.DownloadInterrupted
+        && exception.InnerException is not HttpRequestException { StatusCode: >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError };
+
+    private async Task DownloadOnceAsync(
+        RemoteFile file, Uri source, string partialPath, long existing,
+        IProgress<DownloadProgress> progress, CancellationToken cancellationToken)
+    {
         // Each received block restarts the timer, so only a stalled connection reaches the timeout.
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         stall.CancelAfter(options.StallTimeout);
         try
         {
-            await TransferAsync(model, source, partialPath, existing, progress, stall).ConfigureAwait(false);
+            await TransferAsync(file, source, partialPath, existing, progress, stall).ConfigureAwait(false);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -41,7 +81,7 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
         }
         catch (HttpRequestException exception)
         {
-            throw Interrupted("The model server could not be reached.", exception);
+            throw Interrupted("The server could not be reached.", exception);
         }
         catch (IOException exception) when (exception is HttpIOException || exception.InnerException is System.Net.Sockets.SocketException)
         {
@@ -50,7 +90,7 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
     }
 
     private async Task TransferAsync(
-        ModelMetadata model, Uri source, string partialPath, long existing,
+        RemoteFile file, Uri source, string partialPath, long existing,
         IProgress<DownloadProgress> progress, CancellationTokenSource stall)
     {
         using var client = httpClientFactory.CreateClient(HttpClientName);
@@ -80,7 +120,7 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
 
         void Report() => progress.Report(new DownloadProgress
         {
-            TotalBytes = model.DownloadSizeBytes,
+            TotalBytes = file.SizeBytes,
             DownloadedBytes = received
         });
 
@@ -92,7 +132,7 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
         {
             stall.CancelAfter(options.StallTimeout);
             received += count;
-            if (received > model.DownloadSizeBytes)
+            if (received > file.SizeBytes)
             {
                 throw new ModelManagementException(
                     ModelManagementError.InvalidModelFile, "The server sent more data than the catalog expects.");
@@ -106,7 +146,7 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
             }
         }
 
-        if (received < model.DownloadSizeBytes)
+        if (received < file.SizeBytes)
         {
             throw Interrupted("The connection closed before the file was complete.");
         }
@@ -114,18 +154,20 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
         Report();
     }
 
-    private static Uri GetTrustedSource(ModelMetadata model)
+    private static Uri GetTrustedSource(RemoteFile file)
     {
-        if (Uri.TryCreate(model.DownloadUrl, UriKind.Absolute, out var source)
+        if (Uri.TryCreate(file.Url, UriKind.Absolute, out var source)
             && source.Scheme == Uri.UriSchemeHttps
-            && source.Host == TrustedHost
-            && source.AbsolutePath.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+            && TrustedSources.Any(trusted =>
+                source.Host == trusted.Host
+                && source.AbsolutePath.StartsWith(trusted.PathPrefix, StringComparison.Ordinal)
+                && source.AbsolutePath.EndsWith(trusted.Extension, StringComparison.OrdinalIgnoreCase)))
         {
             return source;
         }
 
         throw new ModelManagementException(
-            ModelManagementError.UntrustedSource, "The model address is not a GGUF file on a trusted server.");
+            ModelManagementError.UntrustedSource, "The address is not a trusted download source.");
     }
 
     private static long GetResumableLength(string partialPath, long expectedLength)
@@ -145,9 +187,9 @@ internal sealed class ModelDownloader(IHttpClientFactory httpClientFactory, Mode
         return 0;
     }
 
-    private void EnsureDiskSpace(long remainingBytes)
+    private void EnsureDiskSpace(string path, long remainingBytes)
     {
-        if (options.GetFreeDiskBytes(options.Directory) < remainingBytes + options.ReservedDiskBytes)
+        if (options.GetFreeDiskBytes(path) < remainingBytes + options.ReservedDiskBytes)
         {
             throw new ModelManagementException(
                 ModelManagementError.InsufficientDiskSpace, "The drive does not have enough free space.");
