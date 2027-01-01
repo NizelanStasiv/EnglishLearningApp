@@ -1,0 +1,10 @@
+namespace EnglishLearningApp.Application.Models;
+
+public sealed record ModelRuntimeConfiguration
+{
+    public string ModelPath { get; init; } = string.Empty;
+    public int ContextLength { get; init; } = 2048;
+    public int GpuLayers { get; init; }
+    public int ThreadCount { get; init; }
+    public string Backend { get; init; } = "cpu";
+}
