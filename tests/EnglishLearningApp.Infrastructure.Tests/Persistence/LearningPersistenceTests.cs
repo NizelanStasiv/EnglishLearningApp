@@ -75,7 +75,7 @@ public sealed class LearningPersistenceTests : IAsyncLifetime
         var attempt = CreateAttempt(exercise);
         await History.SaveExercisesAsync([exercise], None);
         await History.SaveAttemptAsync(attempt, None);
-        await Settings.SaveUserSettingsAsync(new UserSettings { SelectedModelId = "model-a" }, None);
+        await Settings.UpdateUserSettingsAsync(settings => settings with { SelectedModelId = "model-a" }, None);
         await _services.DisposeAsync();
 
         var restarted = CreateServices(_path);
@@ -114,7 +114,7 @@ public sealed class LearningPersistenceTests : IAsyncLifetime
 
         foreach (var modelId in new[] { "model-a", "model-b", null })
         {
-            await Settings.SaveUserSettingsAsync(new UserSettings { SelectedModelId = modelId }, None);
+            await Settings.UpdateUserSettingsAsync(settings => settings with { SelectedModelId = modelId }, None);
             Assert.Equal(modelId, (await Settings.GetUserSettingsAsync(None)).SelectedModelId);
         }
     }
@@ -275,7 +275,7 @@ public sealed class LearningPersistenceTests : IAsyncLifetime
 
         var read = await Assert.ThrowsAsync<StorageException>(() => History.GetAttemptsAsync(null, None));
         await Assert.ThrowsAsync<StorageException>(
-            () => Settings.SaveUserSettingsAsync(new UserSettings { SelectedModelId = "model-a" }, None));
+            () => Settings.UpdateUserSettingsAsync(settings => settings with { SelectedModelId = "model-a" }, None));
 
         Assert.Equal(StorageError.OperationFailed, read.Error);
         Assert.DoesNotContain(_directory.Path, read.Message);
@@ -319,7 +319,7 @@ public sealed class LearningPersistenceTests : IAsyncLifetime
         {
             await History.SaveExercisesAsync([shared], None);
             await History.SaveAttemptAsync(CreateAttempt(shared, Noon.AddMinutes(index)), None);
-            await Settings.SaveUserSettingsAsync(new UserSettings { SelectedModelId = "model-a" }, None);
+            await Settings.UpdateUserSettingsAsync(settings => settings with { SelectedModelId = "model-a" }, None);
         })));
 
         Assert.Equal(20, (await History.GetAttemptsAsync(null, None)).Count);
@@ -502,6 +502,8 @@ public sealed class LearningPersistenceTests : IAsyncLifetime
         public Task<IReadOnlyList<ExerciseAttempt>> GetAttemptsAsync(
             DateTimeOffset? since, CancellationToken cancellationToken) =>
             inner.GetAttemptsAsync(since, cancellationToken);
+
+        public Task ClearAsync(CancellationToken cancellationToken) => inner.ClearAsync(cancellationToken);
     }
 
     private sealed class BlockedContext : SynchronizationContext

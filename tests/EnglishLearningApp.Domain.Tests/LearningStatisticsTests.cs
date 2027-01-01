@@ -151,6 +151,20 @@ public class LearningStatisticsTests
             statistics.RepeatedMistakes.Select(mistake => mistake.Kind));
     }
 
+    [Fact]
+    public void Calculate_RecentAttempts_KeepsFiveNewestFromUnsortedInput()
+    {
+        var attempts = new[] { 3, 6, 0, 5, 1, 4, 2 }
+            .Select(age => Attempt(completedAt: Now.AddDays(-age)))
+            .ToList();
+
+        var statistics = LearningStatistics.Calculate(attempts, Now, TimeZoneInfo.Utc);
+
+        Assert.Equal(
+            Enumerable.Range(0, 5).Select(age => Now.AddDays(-age)),
+            statistics.RecentAttempts.Select(attempt => attempt.CompletedAt));
+    }
+
     private static DateTimeOffset Time(string text) =>
         DateTimeOffset.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 

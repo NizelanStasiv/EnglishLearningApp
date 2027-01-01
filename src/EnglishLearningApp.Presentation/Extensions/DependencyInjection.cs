@@ -22,8 +22,11 @@ public static class DependencyInjection
         services.AddSingleton<DialogService>();
         services.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
 
+        services.AddSingleton<ThemeService>();
+        services.AddSingleton<IThemeService>(sp => sp.GetRequiredService<ThemeService>());
+        services.AddSingleton<SerialTaskQueue>(); // Keeps the order of settings saves between pages
+
         // ViewModels
-        services.AddTransient<ShellViewModel>();
         services.AddTransient<DashboardViewModel>();
         services.AddSingleton<ExerciseViewModel>(); // Keeps the exercise set between pages
         services.AddTransient<LearningTopicsViewModel>();

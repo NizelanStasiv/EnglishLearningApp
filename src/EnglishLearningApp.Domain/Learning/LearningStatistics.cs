@@ -1,3 +1,5 @@
+using EnglishLearningApp.Domain.Enums;
+
 namespace EnglishLearningApp.Domain.Learning;
 
 public sealed record AnswerCount(int Completed, int Correct)
@@ -17,6 +19,7 @@ public sealed record LearningStatistics
 {
     public const int MinimumRepeatCount = 2;
     public const int MaximumRepeatedMistakes = 5;
+    public const int MaximumRecentAttempts = 5;
 
     /// <summary>Answers of the current calendar day in the time zone of the user.</summary>
     public required AnswerCount Today { get; init; }
@@ -28,6 +31,14 @@ public sealed record LearningStatistics
 
     /// <summary>The most frequent mistakes are first.</summary>
     public required IReadOnlyList<RepeatedMistake> RepeatedMistakes { get; init; }
+
+    /// <summary>Topic status and recommendations of every difficulty level.</summary>
+    public required IReadOnlyList<LevelProgress> Levels { get; init; }
+
+    /// <summary>The newest answers are first.</summary>
+    public required IReadOnlyList<ExerciseAttempt> RecentAttempts { get; init; }
+
+    public LevelProgress GetLevel(DifficultyLevel level) => Levels.Single(progress => progress.Level == level);
 
     public static LearningStatistics Calculate(
         IReadOnlyList<ExerciseAttempt> attempts, DateTimeOffset now, TimeZoneInfo timeZone)
@@ -50,7 +61,14 @@ public sealed record LearningStatistics
                 .OrderByDescending(topic => topic.Completed)
                 .ThenBy(topic => topic.TopicId, StringComparer.Ordinal)
                 .ToList(),
-            RepeatedMistakes = FindRepeatedMistakes(attempts)
+            RepeatedMistakes = FindRepeatedMistakes(attempts).Take(MaximumRepeatedMistakes).ToList(),
+            Levels = Enum.GetValues<DifficultyLevel>()
+                .Select(level => LevelProgress.Calculate(attempts, level))
+                .ToList(),
+            RecentAttempts = attempts
+                .OrderByDescending(attempt => attempt.CompletedAt)
+                .Take(MaximumRecentAttempts)
+                .ToList()
         };
     }
 
@@ -73,7 +91,7 @@ public sealed record LearningStatistics
         return new AnswerCount(completed, correct);
     }
 
-    private static List<RepeatedMistake> FindRepeatedMistakes(IReadOnlyList<ExerciseAttempt> attempts) =>
+    internal static IEnumerable<RepeatedMistake> FindRepeatedMistakes(IReadOnlyList<ExerciseAttempt> attempts) =>
         attempts
             // Equal mistakes in one attempt count once.
             .SelectMany(attempt => attempt.Mistakes
@@ -87,7 +105,5 @@ public sealed record LearningStatistics
             .OrderByDescending(mistake => mistake.Count)
             .ThenByDescending(mistake => mistake.LastOccurredAt)
             .ThenBy(mistake => mistake.TopicId, StringComparer.Ordinal)
-            .ThenBy(mistake => mistake.Kind)
-            .Take(MaximumRepeatedMistakes)
-            .ToList();
+            .ThenBy(mistake => mistake.Kind);
 }

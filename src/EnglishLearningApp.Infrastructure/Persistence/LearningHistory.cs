@@ -72,6 +72,21 @@ internal sealed class LearningHistory(LearningDatabase database, ILogger<Learnin
             },
             cancellationToken);
 
+    public Task ClearAsync(CancellationToken cancellationToken) =>
+        database.ExecuteAsync(
+            async (context, token) =>
+            {
+                // Disposing the transaction without a commit undoes all deletions.
+                await using var transaction = await context.Database.BeginTransactionAsync(token);
+                await context.Set<AttemptMistakeEntity>().ExecuteDeleteAsync(token);
+                var attempts = await context.Attempts.ExecuteDeleteAsync(token);
+                var exercises = await context.Exercises.ExecuteDeleteAsync(token);
+                await transaction.CommitAsync(token);
+                logger.LogInformation(
+                    "Cleared the history: {Attempts} attempts, {Exercises} exercises", attempts, exercises);
+            },
+            cancellationToken);
+
     private static ExerciseEntity ToEntity(Exercise exercise) => new()
     {
         Id = exercise.Id,

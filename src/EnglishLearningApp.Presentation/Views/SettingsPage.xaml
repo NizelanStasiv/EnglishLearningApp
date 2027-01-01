@@ -7,9 +7,201 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="32">
-        <TextBlock
-            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-            Style="{StaticResource TitleLargeTextBlockStyle}" />
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///EnglishLearningApp.Presentation/Styles/CardStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Narrow" />
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="850" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="OptionsGrid.RowSpacing" Value="0" />
+                        <Setter Target="LevelBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TopicBox.(Grid.Row)" Value="0" />
+                        <Setter Target="TopicBox.(Grid.Column)" Value="1" />
+                        <Setter Target="TopicBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TypeBox.(Grid.Row)" Value="0" />
+                        <Setter Target="TypeBox.(Grid.Column)" Value="2" />
+                        <Setter Target="TypeBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="CountBox.(Grid.Row)" Value="0" />
+                        <Setter Target="CountBox.(Grid.Column)" Value="3" />
+                        <Setter Target="LevelColumn.Width" Value="*" />
+                        <Setter Target="TopicColumn.Width" Value="3*" />
+                        <Setter Target="TypeColumn.Width" Value="3*" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <ScrollViewer Padding="32">
+            <Grid>
+                <StackPanel Style="{StaticResource PageContentStyle}">
+                    <TextBlock Text="Settings" Style="{StaticResource TitleLargeTextBlockStyle}" />
+
+                    <InfoBar AutomationProperties.AutomationId="SettingsMessage"
+                             IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                             IsClosable="False"
+                             Severity="Error"
+                             Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+                    <ContentControl IsEnabled="{x:Bind ViewModel.IsReady, Mode=OneWay}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    IsTabStop="False">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Appearance" Style="{StaticResource SectionHeaderStyle}" />
+                            <Border Style="{StaticResource CardStyle}">
+                                <ComboBox Header="Theme"
+                                          AutomationProperties.AutomationId="Theme"
+                                          MinWidth="240"
+                                          SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}">
+                                    <ComboBoxItem Content="Use Windows setting" />
+                                    <ComboBoxItem Content="Light" />
+                                    <ComboBoxItem Content="Dark" />
+                                </ComboBox>
+                            </Border>
+
+                            <TextBlock Text="Language" Style="{StaticResource SectionHeaderStyle}" />
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="8">
+                                    <ComboBox Header="Explanation language"
+                                              AutomationProperties.AutomationId="ExplanationLanguage"
+                                              MinWidth="240"
+                                              SelectedIndex="{x:Bind ViewModel.LanguageIndex, Mode=TwoWay}">
+                                        <ComboBoxItem Content="Ukrainian" />
+                                        <ComboBoxItem Content="English" />
+                                    </ComboBox>
+                                    <TextBlock Text="The AI model explains exercises and mistakes in this language. The app itself stays in English. Exercises that already exist do not change."
+                                               Style="{StaticResource CardDetailStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="AI engine" Style="{StaticResource SectionHeaderStyle}" />
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="4">
+                                        <ToggleSwitch Header="Use only the processor (CPU)"
+                                                      AutomationProperties.AutomationId="UseCpuOnly"
+                                                      IsOn="{x:Bind ViewModel.UseCpuOnly, Mode=TwoWay}" />
+                                        <TextBlock Text="This applies the next time a model starts."
+                                                   Style="{StaticResource CardDetailStyle}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Header="Start the selected model when the app opens"
+                                                  AutomationProperties.AutomationId="StartModelOnLaunch"
+                                                  IsOn="{x:Bind ViewModel.StartModelOnLaunch, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Model" Style="{StaticResource SectionHeaderStyle}" />
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="8">
+                                    <ComboBox Header="Selected model"
+                                              AutomationProperties.AutomationId="SelectedModel"
+                                              MinWidth="240"
+                                              ItemsSource="{x:Bind ViewModel.ModelNames, Mode=OneWay}"
+                                              SelectedIndex="{x:Bind ViewModel.ModelIndex, Mode=TwoWay}"
+                                              Visibility="{x:Bind ViewModel.HasModels, Mode=OneWay}" />
+                                    <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.HasNoModels, Mode=OneWay}">
+                                        <TextBlock Text="No model is installed."
+                                                   Style="{StaticResource CardDetailStyle}" />
+                                        <Button Content="Open AI Models"
+                                                AutomationProperties.AutomationId="SettingsOpenModels"
+                                                Command="{x:Bind ViewModel.OpenModelsCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Learning" Style="{StaticResource SectionHeaderStyle}" />
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="The default options of the Exercises page."
+                                               Style="{StaticResource CardDetailStyle}" />
+                                    <Grid x:Name="OptionsGrid" ColumnSpacing="12" RowSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition x:Name="LevelColumn" Width="*" />
+                                            <ColumnDefinition x:Name="TopicColumn" Width="*" />
+                                            <ColumnDefinition x:Name="TypeColumn" Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <ComboBox x:Name="LevelBox"
+                                                  Grid.ColumnSpan="2"
+                                                  Header="Level"
+                                                  AutomationProperties.AutomationId="DefaultLevel"
+                                                  HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Bind ViewModel.Levels}"
+                                                  SelectedIndex="{x:Bind ViewModel.LevelIndex, Mode=TwoWay}" />
+                                        <ComboBox x:Name="TopicBox"
+                                                  Grid.Column="2"
+                                                  Grid.ColumnSpan="2"
+                                                  Header="Topic"
+                                                  AutomationProperties.AutomationId="DefaultTopic"
+                                                  HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Bind ViewModel.TopicNames}"
+                                                  SelectedIndex="{x:Bind ViewModel.TopicIndex, Mode=TwoWay}" />
+                                        <ComboBox x:Name="TypeBox"
+                                                  Grid.Row="1"
+                                                  Grid.ColumnSpan="3"
+                                                  Header="Exercise type"
+                                                  AutomationProperties.AutomationId="DefaultExerciseType"
+                                                  HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Bind ViewModel.TypeNames}"
+                                                  SelectedIndex="{x:Bind ViewModel.TypeIndex, Mode=TwoWay}" />
+                                        <ComboBox x:Name="CountBox"
+                                                  Grid.Row="1"
+                                                  Grid.Column="3"
+                                                  Header="Number"
+                                                  AutomationProperties.AutomationId="DefaultCount"
+                                                  HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Bind ViewModel.Counts}"
+                                                  SelectedIndex="{x:Bind ViewModel.CountIndex, Mode=TwoWay}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Data" Style="{StaticResource SectionHeaderStyle}" />
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="Export saves your learning settings and answers to a JSON file. Clear history deletes your answers and saved exercises."
+                                               Style="{StaticResource CardDetailStyle}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Export data"
+                                                AutomationProperties.AutomationId="ExportData"
+                                                Command="{x:Bind ViewModel.ExportCommand}" />
+                                        <Button Content="Clear history"
+                                                AutomationProperties.AutomationId="ClearHistory"
+                                                Command="{x:Bind ViewModel.ClearHistoryCommand}" />
+                                    </StackPanel>
+                                    <ProgressBar IsIndeterminate="True"
+                                                 Visibility="{x:Bind ViewModel.IsDataBusy, Mode=OneWay}" />
+                                    <InfoBar AutomationProperties.AutomationId="DataSuccess"
+                                             IsOpen="{x:Bind ViewModel.HasDataSuccess, Mode=OneWay}"
+                                             IsClosable="False"
+                                             Severity="Success"
+                                             Message="{x:Bind ViewModel.DataSuccess, Mode=OneWay}" />
+                                    <InfoBar AutomationProperties.AutomationId="DataError"
+                                             IsOpen="{x:Bind ViewModel.HasDataError, Mode=OneWay}"
+                                             IsClosable="False"
+                                             Severity="Error"
+                                             Message="{x:Bind ViewModel.DataError, Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ContentControl>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </Page>

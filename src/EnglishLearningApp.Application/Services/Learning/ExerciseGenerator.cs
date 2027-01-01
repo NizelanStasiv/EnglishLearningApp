@@ -14,7 +14,7 @@ public sealed partial class ExerciseGenerator(StructuredGenerator generator, ILo
     private const int MaximumRounds = 4;
 
     public async Task<ExerciseGenerationResult> GenerateAsync(
-        ExerciseGenerationRequest request, CancellationToken cancellationToken)
+        ExerciseGenerationRequest request, ExplanationLanguage language, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(request.Count, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(request.Count, ExerciseGenerationRequest.MaximumCount);
@@ -26,7 +26,8 @@ public sealed partial class ExerciseGenerator(StructuredGenerator generator, ILo
             try
             {
                 var candidates = await CreateCandidatesAsync(
-                    request, request.Count - accepted.Count, usedTexts, cancellationToken).ConfigureAwait(false);
+                    request, request.Count - accepted.Count, usedTexts, language, cancellationToken)
+                    .ConfigureAwait(false);
                 if (candidates.Count > 0)
                 {
                     accepted.AddRange(await VerifyAsync(candidates, cancellationToken).ConfigureAwait(false));
@@ -49,17 +50,21 @@ public sealed partial class ExerciseGenerator(StructuredGenerator generator, ILo
     }
 
     private async Task<List<Exercise>> CreateCandidatesAsync(
-        ExerciseGenerationRequest request, int count, List<string> usedTexts, CancellationToken cancellationToken)
+        ExerciseGenerationRequest request,
+        int count,
+        List<string> usedTexts,
+        ExplanationLanguage language,
+        CancellationToken cancellationToken)
     {
         var draft = await generator.GenerateAsync<ItemList<ExerciseDraft>>(
-            ExercisePrompts.CreateGeneration(request, count, usedTexts), _ => null, cancellationToken)
+            ExercisePrompts.CreateGeneration(request, count, usedTexts, language), _ => null, cancellationToken)
             .ConfigureAwait(false);
 
         var candidates = new List<Exercise>();
         foreach (var item in draft.Items)
         {
             var exercise = CreateExercise(request, item);
-            var problems = ExerciseValidator.Validate(exercise);
+            var problems = ExerciseValidator.Validate(exercise, language);
             var text = ExercisePrompts.HasGeneratedQuestion(request.Type) ? exercise.Question : exercise.ExpectedAnswer;
             if (usedTexts.Any(used => AnswerText.AreEqual(used, text)))
             {

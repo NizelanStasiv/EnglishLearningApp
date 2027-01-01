@@ -1,17 +1,32 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnglishLearningApp.Application.Interfaces;
+using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Domain.Learning;
+using EnglishLearningApp.Presentation.Services;
 using Microsoft.Extensions.Logging;
 
 namespace EnglishLearningApp.Presentation.ViewModels;
 
 public sealed record RepeatedMistakeItem(string TopicName, string MistakeName, string CountText);
 
+public sealed record RecentExerciseItem(string Title, string Question, string ResultText, string TimeText);
+
+public sealed record RecommendationItem(
+    string TopicId, string TopicName, string ReasonText, ICommand PracticeCommand)
+{
+    public string ButtonId => $"Recommendation-{TopicId}";
+
+    public string ButtonName => $"Practice {TopicName}";
+}
+
 public partial class DashboardViewModel(
     ILearningService learningService,
     ISettingsStore settingsStore,
     RuntimeViewModel runtime,
+    ExerciseViewModel exercises,
+    INavigationService navigationService,
     ILogger<DashboardViewModel> logger) : ObservableObject
 {
     private const string UnknownValue = "—";
@@ -38,6 +53,18 @@ public partial class DashboardViewModel(
     [ObservableProperty]
     public partial bool HasNoRepeatedMistakes { get; private set; }
 
+    [ObservableProperty]
+    public partial IReadOnlyList<RecentExerciseItem> RecentExercises { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasNoRecentExercises { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RecommendationItem> Recommendations { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasNoRecommendations { get; private set; }
+
     public RuntimeViewModel Runtime { get; } = runtime;
 
     [ObservableProperty]
@@ -59,7 +86,7 @@ public partial class DashboardViewModel(
             var profile = await settingsStore.GetLearningProfileAsync(CancellationToken.None);
             var statistics = await learningService.GetStatisticsAsync(CancellationToken.None);
             CurrentLevel = profile?.Level.ToString() ?? "Not set";
-            Show(statistics);
+            Show(statistics, profile?.Level ?? new LearningProfile().Level);
         }
         catch (Exception exception)
         {
@@ -72,7 +99,7 @@ public partial class DashboardViewModel(
         }
     }
 
-    private void Show(LearningStatistics statistics)
+    private void Show(LearningStatistics statistics, DifficultyLevel level)
     {
         var today = statistics.Today;
         TodayText = today.Completed == 1 ? "1 exercise" : $"{today.Completed} exercises";
@@ -86,10 +113,42 @@ public partial class DashboardViewModel(
 
         RepeatedMistakes = statistics.RepeatedMistakes
             .Select(mistake => new RepeatedMistakeItem(
-                GrammarTopic.All.FirstOrDefault(topic => topic.Id == mistake.TopicId)?.Name ?? "Other topic",
+                GetTopicName(mistake.TopicId),
                 EvaluationMessages.GetMistakeKind(mistake.Kind),
                 $"{mistake.Count} times"))
             .ToList();
         HasNoRepeatedMistakes = RepeatedMistakes.Count == 0;
+
+        RecentExercises = statistics.RecentAttempts.Select(ToItem).ToList();
+        HasNoRecentExercises = RecentExercises.Count == 0;
+
+        Recommendations = statistics.GetLevel(level).Recommendations
+            .Select(recommendation => new RecommendationItem(
+                recommendation.Topic.Id,
+                recommendation.Topic.Name,
+                recommendation.Reason switch
+                {
+                    RecommendationReason.RepeatedMistakes => "You repeat mistakes in this topic",
+                    RecommendationReason.LowScore => "Your score in this topic can improve",
+                    _ => "You did not practice this topic yet"
+                },
+                new AsyncRelayCommand(() => PracticeAsync(level, recommendation.Topic.Id))))
+            .ToList();
+        HasNoRecommendations = Recommendations.Count == 0;
     }
+
+    private async Task PracticeAsync(DifficultyLevel level, string topicId)
+    {
+        await exercises.SetOptionsAsync(level, topicId);
+        navigationService.NavigateTo(PageKeys.Exercise);
+    }
+
+    private static string GetTopicName(string topicId) =>
+        GrammarTopic.All.FirstOrDefault(topic => topic.Id == topicId)?.Name ?? "Other topic";
+
+    private static RecentExerciseItem ToItem(ExerciseAttempt attempt) => new(
+        $"{GetTopicName(attempt.TopicId)} · {ExerciseDefinition.Get(attempt.ExerciseType).Name}",
+        string.Join(' ', attempt.Question.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)),
+        EvaluationMessages.GetVerdict(attempt.Verdict),
+        attempt.CompletedAt.ToLocalTime().ToString("g"));
 }

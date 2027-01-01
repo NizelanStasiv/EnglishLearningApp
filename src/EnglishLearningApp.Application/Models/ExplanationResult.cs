@@ -1,6 +1,6 @@
 namespace EnglishLearningApp.Application.Models;
 
-/// <summary>Explanation of one answer. The AI text is in Ukrainian.</summary>
+/// <summary>Explanation of one answer. The AI text is in the language that the user selected.</summary>
 public sealed record ExplanationResult
 {
     public required string UserAnswer { get; init; }

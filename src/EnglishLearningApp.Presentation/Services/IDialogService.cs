@@ -7,4 +7,7 @@ public interface IDialogService
 
     /// <summary>Asks for confirmation and a folder. Returns null when the user cancels.</summary>
     Task<string?> ConfirmWithFolderAsync(string title, string message, string folder, string primaryButtonText);
+
+    /// <summary>Asks where to save a file. Returns null when the user cancels.</summary>
+    Task<string?> PickSaveFileAsync(string suggestedFileName, string fileTypeName, string extension);
 }

@@ -6,7 +6,10 @@ public enum StorageError
     OperationFailed,
 
     /// <summary>An attempt refers to an exercise that is not stored.</summary>
-    ExerciseNotStored
+    ExerciseNotStored,
+
+    /// <summary>The export file could not be written.</summary>
+    ExportFailed
 }
 
 /// <summary>An expected storage failure. The UI maps <see cref="Error"/> to a message.</summary>

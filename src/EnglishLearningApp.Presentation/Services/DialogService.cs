@@ -43,6 +43,23 @@ public sealed class DialogService : IDialogService
         return await ShowAsync(title, content, primaryButtonText) ? folderText.Text : null;
     }
 
+    public async Task<string?> PickSaveFileAsync(string suggestedFileName, string fileTypeName, string extension)
+    {
+        if (_root?.XamlRoot is null)
+        {
+            return null;
+        }
+
+        var picker = new FileSavePicker(_root.XamlRoot.ContentIslandEnvironment.AppWindowId)
+        {
+            SuggestedFileName = suggestedFileName,
+            DefaultFileExtension = extension
+        };
+        picker.FileTypeChoices.Add(fileTypeName, [extension]);
+        var result = await picker.PickSaveFileAsync();
+        return result?.Path;
+    }
+
     private async Task<string?> PickFolderAsync()
     {
         var windowId = _root!.XamlRoot.ContentIslandEnvironment.AppWindowId;
@@ -64,6 +81,8 @@ public sealed class DialogService : IDialogService
             var dialog = new ContentDialog
             {
                 XamlRoot = _root.XamlRoot,
+                // A dialog does not get the theme of the window content by itself.
+                RequestedTheme = _root.RequestedTheme,
                 Title = title,
                 Content = content,
                 PrimaryButtonText = primaryButtonText,

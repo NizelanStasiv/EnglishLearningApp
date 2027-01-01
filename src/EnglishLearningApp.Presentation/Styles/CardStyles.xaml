@@ -19,4 +19,16 @@
     <Style x:Key="CardDetailStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
     </Style>
+    <!--
+        The maximum width keeps lines readable in a wide window. Put a Grid between a ScrollViewer and this panel,
+        so that the column is centered independently of its content.
+    -->
+    <Style x:Key="PageContentStyle" TargetType="StackPanel">
+        <Setter Property="Spacing" Value="16" />
+        <Setter Property="MaxWidth" Value="1000" />
+    </Style>
+    <Style x:Key="SectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+        <Setter Property="Margin" Value="0,16,0,0" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+    </Style>
 </ResourceDictionary>

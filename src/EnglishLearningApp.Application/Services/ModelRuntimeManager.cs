@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Models;
 using EnglishLearningApp.Domain.Enums;
+using EnglishLearningApp.Domain.Learning;
 using Microsoft.Extensions.Logging;
 
 namespace EnglishLearningApp.Application.Services;
@@ -13,6 +14,7 @@ public sealed class ModelRuntimeManager : IModelRuntimeManager
     private readonly IModelManager _modelManager;
     private readonly IHardwareAnalyzer _hardwareAnalyzer;
     private readonly IModelRecommendationEngine _recommendationEngine;
+    private readonly ISettingsStore _settingsStore;
     private readonly ILogger<ModelRuntimeManager> _logger;
 
     // Held by the one running operation: start, generate or stop.
@@ -28,6 +30,7 @@ public sealed class ModelRuntimeManager : IModelRuntimeManager
         IModelManager modelManager,
         IHardwareAnalyzer hardwareAnalyzer,
         IModelRecommendationEngine recommendationEngine,
+        ISettingsStore settingsStore,
         ILogger<ModelRuntimeManager> logger)
     {
         _runtime = runtime;
@@ -35,6 +38,7 @@ public sealed class ModelRuntimeManager : IModelRuntimeManager
         _modelManager = modelManager;
         _hardwareAnalyzer = hardwareAnalyzer;
         _recommendationEngine = recommendationEngine;
+        _settingsStore = settingsStore;
         _logger = logger;
         _runtime.StoppedUnexpectedly += OnRuntimeStoppedUnexpectedly;
     }
@@ -160,13 +164,15 @@ public sealed class ModelRuntimeManager : IModelRuntimeManager
             ?? throw new ModelRuntimeException(ModelRuntimeError.ModelNotInstalled, $"{modelId} is not installed.");
 
         var packages = await _packageManager.GetPackagesAsync(cancellationToken).ConfigureAwait(false);
-        var installedBackends = packages
-            .Where(package => package.IsInstalled)
-            .SelectMany(package => package.Backends)
+        var useCpuOnly = await ReadUseCpuOnlyAsync(cancellationToken).ConfigureAwait(false);
+        var installedBackends = BackendRule
+            .Apply(packages.Where(package => package.IsInstalled).SelectMany(package => package.Backends), useCpuOnly)
             .ToHashSet();
+
         if (installedBackends.Count == 0)
         {
-            throw new ModelRuntimeException(ModelRuntimeError.RuntimeNotInstalled, "No runtime package is installed.");
+            throw new ModelRuntimeException(
+                ModelRuntimeError.RuntimeNotInstalled, "No installed runtime package has a usable backend.");
         }
 
         // The recommendation must use only the backends that can start now.
@@ -193,6 +199,21 @@ public sealed class ModelRuntimeManager : IModelRuntimeManager
             ThreadCount = Math.Max(1, profile.CpuCoreCount),
             Backend = recommendation.Backend
         });
+    }
+
+    private async Task<bool> ReadUseCpuOnlyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var settings = await _settingsStore.GetUserSettingsAsync(cancellationToken).ConfigureAwait(false);
+            return settings.UseCpuOnly;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // A database failure must not block the model.
+            _logger.LogError(exception, "The settings could not be read, so the default backend selection applies");
+            return new UserSettings().UseCpuOnly;
+        }
     }
 
     private Operation BeginGeneration(CancellationToken cancellationToken)

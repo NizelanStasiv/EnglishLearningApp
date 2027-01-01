@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using EnglishLearningApp.Application.Interfaces;
+using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Application.Extensions;
 using EnglishLearningApp.Infrastructure.Extensions;
 using EnglishLearningApp.Presentation;
@@ -58,9 +60,59 @@ public partial class App : Microsoft.UI.Xaml.Application
 
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
 
+        var closing = new CancellationTokenSource();
+
         // Disposing the host ends the AI engine process.
-        mainWindow.Closed += (_, _) => _host.Dispose();
+        mainWindow.Closed += (_, _) =>
+        {
+            closing.Cancel();
+            _host.Dispose();
+        };
         mainWindow.Activate();
+
+        // It handles every error.
+        _ = ApplyStartupSettingsAsync(closing.Token);
+    }
+
+    /// <summary>Applies the theme, then starts the selected model if the user asked for it.</summary>
+    private async Task ApplyStartupSettingsAsync(CancellationToken cancellationToken)
+    {
+        var services = _host.Services;
+        var logger = services.GetRequiredService<ILogger<App>>();
+        try
+        {
+            var settings = await services.GetRequiredService<ISettingsStore>().GetUserSettingsAsync(cancellationToken);
+            services.GetRequiredService<ThemeService>().Apply(settings.Theme);
+            if (!settings.StartModelOnLaunch || settings.SelectedModelId is not { } modelId)
+            {
+                return;
+            }
+
+            var modelManager = services.GetRequiredService<IModelManager>();
+            var runtimeManager = services.GetRequiredService<IModelRuntimeManager>();
+
+            // A start can do long work before its first await.
+            await Task.Run(
+                async () =>
+                {
+                    // A model that the user started meanwhile stays.
+                    if (await modelManager.IsModelInstalledAsync(modelId, cancellationToken)
+                        && runtimeManager.Status.State == RuntimeState.NotInitialized)
+                    {
+                        await runtimeManager.StartAsync(modelId, cancellationToken);
+                    }
+                },
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // The window closed, or the user stopped the model.
+        }
+        catch (Exception exception)
+        {
+            // A failed start also shows in the runtime status.
+            logger.LogError(exception, "The startup settings could not be applied");
+        }
     }
 
     private void ConfigureNavigation()

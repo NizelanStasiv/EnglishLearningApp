@@ -6,6 +6,7 @@ using EnglishLearningApp.Infrastructure.ModelManagement;
 using EnglishLearningApp.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EnglishLearningApp.Infrastructure.Extensions;
 
@@ -46,6 +47,8 @@ public static class DependencyInjection
         services.AddSingleton<LearningDatabase>();
         services.AddSingleton<ILearningHistory, LearningHistory>();
         services.AddSingleton<ISettingsStore, SettingsStore>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<ILearningDataExporter, LearningDataExporter>();
 
         return services;
     }

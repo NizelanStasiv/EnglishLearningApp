@@ -14,6 +14,8 @@ public class AIServiceTests
 {
     private readonly Queue<object> _responses = [];
     private readonly List<ModelRequest> _requests = [];
+    private ExplanationLanguage _language = ExplanationLanguage.Ukrainian;
+    private Exception? _settingsFailure;
 
     [Fact]
     public async Task Generate_ReturnsVerifiedExercises()
@@ -227,6 +229,180 @@ public class AIServiceTests
         Assert.Equal(2, _requests.Count);
     }
 
+    [Theory]
+    [InlineData(ExplanationLanguage.Ukrainian, "Пояснення.",
+        "Your explanations are in correct Ukrainian, never in Russian.",
+        "explanation: one or two Ukrainian sentences that explain why the answer is correct in this sentence.")]
+    [InlineData(ExplanationLanguage.English, "The action ended.",
+        "Your explanations are in simple English, not in Ukrainian or Russian.",
+        "explanation: one or two simple English sentences that explain why the answer is correct in this sentence.")]
+    public async Task Generate_UsesExplanationLanguage(
+        ExplanationLanguage language, string explanation, string systemText, string promptText)
+    {
+        _language = language;
+        Respond(Items(new { answer = "They went home late.", explanation }), Items(Review(true)));
+
+        await GenerateAsync(ExerciseType.BuildSentenceFromWords, 1);
+
+        Assert.EndsWith(systemText, _requests[0].SystemPrompt);
+        Assert.Contains(promptText, _requests[0].Prompt);
+    }
+
+    [Fact]
+    public async Task Generate_English_ReplacesUkrainianExplanation()
+    {
+        _language = ExplanationLanguage.English;
+        Respond(
+            Items(new { answer = "They went home late.", explanation = "Пояснення." }),
+            Items(new { answer = "We saw him at school.", explanation = "The action ended." }),
+            Items(Review(true)));
+
+        var result = await GenerateAsync(ExerciseType.BuildSentenceFromWords, 1);
+
+        Assert.Equal("We saw him at school.", Assert.Single(result.Exercises).ExpectedAnswer);
+    }
+
+    [Fact]
+    public async Task Evaluate_Ukrainian_PromptAsksForUkrainian()
+    {
+        Respond(GrammarReview("Потрібен Past Simple.", "She went home."));
+
+        await EvaluateAsync("She go home.");
+
+        var request = Assert.Single(_requests);
+        Assert.Contains("comment: one short Ukrainian sentence about this mistake.", request.Prompt);
+        Assert.Contains("Your explanations are in correct Ukrainian, never in Russian.", request.SystemPrompt);
+    }
+
+    [Fact]
+    public async Task Evaluate_English_RetriesUkrainianComment()
+    {
+        _language = ExplanationLanguage.English;
+        Respond(
+            GrammarReview("Потрібен Past Simple.", "She went home."),
+            GrammarReview("Use the Past Simple.", "She went home."));
+
+        var result = await EvaluateAsync("She go home.");
+
+        Assert.Equal("Use the Past Simple.", Assert.Single(result.Mistakes).Comment);
+        Assert.Equal(2, _requests.Count);
+        Assert.Contains("comment: one short English sentence about this mistake", _requests[0].Prompt);
+        Assert.EndsWith(
+            "Each comment must be in English. Write Ukrainian words only inside quotation marks.", _requests[1].Prompt);
+    }
+
+    [Fact]
+    public async Task Evaluate_EnglishOpenEnded_RetriesUkrainianCorrectedAnswer()
+    {
+        _language = ExplanationLanguage.English;
+        Respond(
+            GrammarReview("Use the Past Simple.", "Потрібно went."),
+            GrammarReview("Use the Past Simple.", "Use \"went\"."));
+
+        var result = await EvaluateAsync("It is wrong.", ExerciseType.ExplainGrammarMistake);
+
+        Assert.Equal("Use \"went\".", result.CorrectedAnswer);
+        Assert.Contains("correctedAnswer: a short correct explanation in simple English.", _requests[0].Prompt);
+        Assert.EndsWith(
+            "correctedAnswer must be in English. Write Ukrainian words only inside quotation marks.",
+            _requests[1].Prompt);
+    }
+
+    [Theory]
+    [InlineData(AnswerVerdict.Incorrect, 1)]
+    [InlineData(AnswerVerdict.PartiallyCorrect, 2)]
+    public async Task Evaluate_EnglishOpenEnded_ChecksCorrectedAnswerOnlyWhenItIsUsed(AnswerVerdict verdict, int requests)
+    {
+        _language = ExplanationLanguage.English;
+        Respond(
+            GrammarReview("Use the Past Simple.", "Потрібно went.", verdict),
+            GrammarReview("Use the Past Simple.", "Use \"went\".", verdict));
+
+        var result = await EvaluateAsync("It is wrong.", ExerciseType.ExplainGrammarMistake);
+
+        Assert.Equal(requests, _requests.Count);
+        // An incorrect answer shows the expected answer of the exercise.
+        Assert.Equal(verdict == AnswerVerdict.Incorrect ? "She went home." : "Use \"went\".", result.CorrectedAnswer);
+    }
+
+    [Fact]
+    public async Task Evaluate_Ukrainian_RetryTextHasNoQuotationAdvice()
+    {
+        Respond(
+            GrammarReview("Use the Past Simple.", "She went home."),
+            GrammarReview("Потрібен Past Simple.", "She went home."));
+
+        await EvaluateAsync("She go home.");
+
+        Assert.EndsWith(
+            "Your previous response was invalid: Each comment must be in Ukrainian.", _requests[1].Prompt);
+    }
+
+    [Theory]
+    [InlineData(ExplanationLanguage.Ukrainian, "Use Past Simple.", "Потрібен Past Simple.",
+        "Write in simple, correct Ukrainian. Keep English words and names of English tenses in English.",
+        "each with a Ukrainian translation in parentheses.")]
+    [InlineData(ExplanationLanguage.English, "Потрібен Past Simple.", "Use Past Simple.",
+        "Write in simple, correct English that a CEFR B1 student understands.",
+        "new correct English sentences that use the rule, without a translation.")]
+    public async Task Explain_UsesLanguageAndRetriesTheOtherOne(
+        ExplanationLanguage language, string wrong, string right, string style, string examples)
+    {
+        _language = language;
+        object Text(string text) => new
+        {
+            whatWasWrong = text, whyItWasWrong = text, grammarRule = text,
+            examples = new[] { "I went home.", "We saw it." }, practiceRecommendation = ""
+        };
+        Respond(Text(wrong), Text(right));
+        var evaluation = new AnswerEvaluationResult { Verdict = AnswerVerdict.GrammarMistake, CorrectedAnswer = "She went home." };
+
+        var result = await CreateService().ExplainMistakeAsync(
+            new ExplanationRequest(CreateExercise(), "She go home.", evaluation));
+
+        Assert.Equal(right, result.GrammarRule);
+        Assert.Equal(2, _requests.Count);
+        Assert.Contains(style, _requests[0].Prompt);
+        Assert.Contains(examples, _requests[0].Prompt);
+        var problem = $"whatWasWrong, whyItWasWrong and grammarRule must be in {language}.";
+        Assert.EndsWith(
+            language == ExplanationLanguage.English
+                ? $"{problem} Write Ukrainian words only inside quotation marks."
+                : problem,
+            _requests[1].Prompt);
+    }
+
+    [Fact]
+    public async Task Evaluate_WhenSettingsFail_UsesUkrainian()
+    {
+        _language = ExplanationLanguage.English;
+        _settingsFailure = new StorageException(StorageError.OperationFailed, "Failed.");
+        Respond(GrammarReview("Потрібен Past Simple.", "She went home."));
+
+        var result = await EvaluateAsync("She go home.");
+
+        Assert.Equal(EvaluationSource.AI, result.Source);
+        Assert.Contains("one short Ukrainian sentence", Assert.Single(_requests).Prompt);
+    }
+
+    [Fact]
+    public async Task Evaluate_WhenSettingsReadIsCancelled_DoesNotUseModel()
+    {
+        _settingsFailure = new OperationCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => EvaluateAsync("She go home."));
+
+        Assert.Empty(_requests);
+    }
+
+    private static object GrammarReview(
+        string comment, string correctedAnswer, AnswerVerdict verdict = AnswerVerdict.GrammarMistake) => new
+    {
+        solvesTask = true, isFullyCorrect = false,
+        mistakes = new[] { new { kind = "Grammar", actual = "go", expected = "went", comment } },
+        correctedAnswer, verdict = verdict.ToString()
+    };
+
     private static object Choice(string question, string answer = "saw") => new
     {
         question, choices = new[] { "saw", "seen", "see", "sees" }, answer, explanation = "Пояснення."
@@ -293,6 +469,16 @@ public class AIServiceTests
         Explanation = "Пояснення."
     };
 
+    private ISettingsStore CreateSettingsStore()
+    {
+        var store = new Mock<ISettingsStore>();
+        store.Setup(mock => mock.GetUserSettingsAsync(It.IsAny<CancellationToken>())).Returns(() =>
+            _settingsFailure is null
+                ? Task.FromResult(new UserSettings { ExplanationLanguage = _language })
+                : Task.FromException<UserSettings>(_settingsFailure));
+        return store.Object;
+    }
+
     private AIService CreateService()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -317,6 +503,8 @@ public class AIServiceTests
         return new AIService(
             new ExerciseGenerator(generator, NullLogger<ExerciseGenerator>.Instance),
             new AnswerEvaluator(generator, NullLogger<AnswerEvaluator>.Instance),
-            new ExplanationGenerator(generator));
+            new ExplanationGenerator(generator),
+            CreateSettingsStore(),
+            NullLogger<AIService>.Instance);
     }
 }

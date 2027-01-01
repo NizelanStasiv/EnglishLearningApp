@@ -2,6 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Models;
+using EnglishLearningApp.Application.Services;
+using EnglishLearningApp.Presentation.Services;
 using Microsoft.Extensions.Logging;
 
 namespace EnglishLearningApp.Presentation.ViewModels;
@@ -11,11 +13,22 @@ public partial class HardwareViewModel : ObservableObject
     private const string Unknown = "Unknown";
 
     private readonly IHardwareAnalyzer _hardwareAnalyzer;
+    private readonly IModelRecommendationEngine _recommendationEngine;
+    private readonly INavigationService _navigationService;
+    private readonly ISettingsStore _settingsStore;
     private readonly ILogger<HardwareViewModel> _logger;
 
-    public HardwareViewModel(IHardwareAnalyzer hardwareAnalyzer, ILogger<HardwareViewModel> logger)
+    public HardwareViewModel(
+        IHardwareAnalyzer hardwareAnalyzer,
+        IModelRecommendationEngine recommendationEngine,
+        INavigationService navigationService,
+        ISettingsStore settingsStore,
+        ILogger<HardwareViewModel> logger)
     {
         _hardwareAnalyzer = hardwareAnalyzer;
+        _recommendationEngine = recommendationEngine;
+        _navigationService = navigationService;
+        _settingsStore = settingsStore;
         _logger = logger;
     }
 
@@ -69,6 +82,15 @@ public partial class HardwareViewModel : ObservableObject
     [ObservableProperty]
     public partial string Backends { get; set; } = Unknown;
 
+    [ObservableProperty]
+    public partial string Compatibility { get; set; } = Unknown;
+
+    [ObservableProperty]
+    public partial string CompatibilityDetails { get; set; } = string.Empty;
+
+    [RelayCommand]
+    private void OpenModels() => _navigationService.NavigateTo(PageKeys.AIModels);
+
     [RelayCommand]
     private Task LoadAsync(CancellationToken cancellationToken) =>
         ShowProfileAsync(_hardwareAnalyzer.AnalyzeAsync, cancellationToken);
@@ -93,7 +115,9 @@ public partial class HardwareViewModel : ObservableObject
         Message = string.Empty;
         try
         {
-            Show(await getProfile(cancellationToken));
+            var profile = await getProfile(cancellationToken);
+            Show(profile);
+            await ShowCompatibilityAsync(profile, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -145,6 +169,30 @@ public partial class HardwareViewModel : ObservableObject
         }
 
         HasProfile = true;
+    }
+
+    // A failure here does not mean that the detection failed, so it has its own message.
+    private async Task ShowCompatibilityAsync(HardwareProfile profile, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var useCpuOnly = await _settingsStore.ReadUseCpuOnlyAsync(_logger, cancellationToken);
+            var allowed = BackendRule.Apply(profile, useCpuOnly);
+            var recommendations = await _recommendationEngine.GetRecommendationsAsync(allowed, cancellationToken);
+            var best = await _recommendationEngine.GetBestRecommendationAsync(allowed, cancellationToken);
+            var count = recommendations.Count(recommendation => recommendation.IsCompatible);
+            Compatibility = $"{count} of {recommendations.Count} AI models can run on this computer";
+            var details = best is null
+                ? "No model fits in the free memory. Close other applications, then select Refresh."
+                : $"Recommended: {best.Model.DisplayName}";
+            CompatibilityDetails = useCpuOnly ? $"{details}\nProcessor-only mode is on." : details;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(exception, "The model compatibility could not be checked");
+            Compatibility = Unknown;
+            CompatibilityDetails = "The model compatibility could not be checked. Select Refresh to try again.";
+        }
     }
 
     private static GpuItem ToItem(GpuInfo gpu) => new(

@@ -17,85 +17,101 @@
     </Page.Resources>
 
     <ScrollViewer Padding="32">
-        <StackPanel Spacing="16">
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock
-                    Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                    Style="{StaticResource TitleLargeTextBlockStyle}" />
-                <Button
-                    Grid.Column="1"
-                    Content="Refresh"
-                    VerticalAlignment="Center"
-                    Command="{x:Bind ViewModel.RefreshCommand}" />
-            </Grid>
+        <Grid>
+            <StackPanel Style="{StaticResource PageContentStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                        Style="{StaticResource TitleLargeTextBlockStyle}" />
+                    <Button
+                        Grid.Column="1"
+                        Content="Refresh"
+                        VerticalAlignment="Center"
+                        Command="{x:Bind ViewModel.RefreshCommand}" />
+                </Grid>
 
-            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
 
-            <InfoBar
-                IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
-                IsClosable="False"
-                Severity="Warning"
-                Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+                <InfoBar
+                    IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                    IsClosable="False"
+                    Severity="Warning"
+                    Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
 
-            <StackPanel Spacing="16" Visibility="{x:Bind ViewModel.HasProfile, Mode=OneWay}">
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Processor" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.CpuName, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.CpuDetails, Mode=OneWay}" Style="{StaticResource CardDetailStyle}" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Memory (RAM)" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.MemoryTotal, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.MemoryDetails, Mode=OneWay}" Style="{StaticResource CardDetailStyle}" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Graphics (GPU and VRAM)" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.GpuSummary, Mode=OneWay}"
-                                   Style="{StaticResource CardValueStyle}"
-                                   Visibility="{x:Bind ViewModel.HasGpuSummary, Mode=OneWay}" />
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Gpus, Mode=OneWay}" IsTabStop="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="viewModels:GpuItem">
-                                    <StackPanel Spacing="4" Margin="0,0,0,12">
-                                        <TextBlock Text="{x:Bind Model}" Style="{StaticResource CardValueStyle}" />
-                                        <TextBlock Text="{x:Bind Manufacturer}" Style="{StaticResource CardDetailStyle}" />
-                                        <TextBlock Text="{x:Bind DedicatedMemory}" Style="{StaticResource CardDetailStyle}" />
-                                        <TextBlock Text="{x:Bind AvailableMemory}" Style="{StaticResource CardDetailStyle}" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Operating system" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.OperatingSystem, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Storage" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.StorageAvailable, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.StorageDetails, Mode=OneWay}" Style="{StaticResource CardDetailStyle}" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Acceleration backends" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.Backends, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
-                    </StackPanel>
-                </Border>
+                <StackPanel Spacing="16" Visibility="{x:Bind ViewModel.HasProfile, Mode=OneWay}">
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Processor" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.CpuName, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.CpuDetails, Mode=OneWay}" Style="{StaticResource CardDetailStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Memory (RAM)" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.MemoryTotal, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.MemoryDetails, Mode=OneWay}" Style="{StaticResource CardDetailStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Graphics (GPU and VRAM)" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.GpuSummary, Mode=OneWay}"
+                                       Style="{StaticResource CardValueStyle}"
+                                       Visibility="{x:Bind ViewModel.HasGpuSummary, Mode=OneWay}" />
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Gpus, Mode=OneWay}" IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:GpuItem">
+                                        <StackPanel Spacing="4" Margin="0,0,0,12">
+                                            <TextBlock Text="{x:Bind Model}" Style="{StaticResource CardValueStyle}" />
+                                            <TextBlock Text="{x:Bind Manufacturer}" Style="{StaticResource CardDetailStyle}" />
+                                            <TextBlock Text="{x:Bind DedicatedMemory}" Style="{StaticResource CardDetailStyle}" />
+                                            <TextBlock Text="{x:Bind AvailableMemory}" Style="{StaticResource CardDetailStyle}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Operating system" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.OperatingSystem, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Storage" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.StorageAvailable, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.StorageDetails, Mode=OneWay}" Style="{StaticResource CardDetailStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Acceleration backends" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.Backends, Mode=OneWay}" Style="{StaticResource CardValueStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="AI model compatibility" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock AutomationProperties.AutomationId="Compatibility"
+                                       Text="{x:Bind ViewModel.Compatibility, Mode=OneWay}"
+                                       Style="{StaticResource CardValueStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.CompatibilityDetails, Mode=OneWay}"
+                                       Style="{StaticResource CardDetailStyle}" />
+                            <Button Content="Open AI Models"
+                                    Margin="0,8,0,0"
+                                    AutomationProperties.AutomationId="HardwareOpenModels"
+                                    Command="{x:Bind ViewModel.OpenModelsCommand}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

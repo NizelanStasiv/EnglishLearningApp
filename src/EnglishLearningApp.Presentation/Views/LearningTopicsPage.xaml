@@ -3,13 +3,82 @@
     x:Class="EnglishLearningApp.Presentation.Views.LearningTopicsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="using:EnglishLearningApp.Presentation.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="32">
-        <TextBlock
-            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-            Style="{StaticResource TitleLargeTextBlockStyle}" />
-    </Grid>
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///EnglishLearningApp.Presentation/Styles/CardStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <ScrollViewer Padding="32">
+        <Grid>
+            <StackPanel Style="{StaticResource PageContentStyle}">
+                <TextBlock Text="Topics" Style="{StaticResource TitleLargeTextBlockStyle}" />
+
+                <TextBlock Text="A topic is completed at a level after 10 or more answers, when at least 8 of the last 10 are correct."
+                           Style="{StaticResource CardDetailStyle}" />
+
+                <ComboBox Header="Level"
+                          AutomationProperties.AutomationId="TopicsLevel"
+                          MinWidth="160"
+                          ItemsSource="{x:Bind ViewModel.Levels}"
+                          SelectedIndex="{x:Bind ViewModel.LevelIndex, Mode=TwoWay}" />
+
+                <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+
+                <InfoBar AutomationProperties.AutomationId="TopicsMessage"
+                         IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                         IsClosable="False"
+                         Severity="Error"
+                         Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Topics}" IsTabStop="False">
+                    <ItemsControl.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <EntranceThemeTransition />
+                        </TransitionCollection>
+                    </ItemsControl.ItemContainerTransitions>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:TopicItemViewModel">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{x:Bind Name}"
+                                                   TextWrapping="Wrap"
+                                                   Style="{StaticResource CardValueStyle}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="{x:Bind StatusGlyph, Mode=OneWay}"
+                                                      FontSize="16"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}"
+                                                       Style="{StaticResource BodyTextBlockStyle}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{x:Bind CountText, Mode=OneWay}"
+                                                   Style="{StaticResource CardDetailStyle}" />
+                                    </StackPanel>
+                                    <DropDownButton Grid.Column="1"
+                                                    Content="Practice"
+                                                    VerticalAlignment="Center"
+                                                    Tag="{x:Bind TopicId}"
+                                                    AutomationProperties.AutomationId="{x:Bind ButtonId}"
+                                                    AutomationProperties.Name="{x:Bind ButtonName}"
+                                                    Loaded="PracticeButton_Loaded" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
 </Page>

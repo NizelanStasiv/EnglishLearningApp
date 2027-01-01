@@ -1,4 +1,5 @@
 using EnglishLearningApp.Application.Models;
+using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Domain.Learning;
 using Microsoft.Extensions.Logging;
 
@@ -39,7 +40,7 @@ public sealed class AnswerEvaluator(StructuredGenerator generator, ILogger<Answe
         """;
 
     public async Task<AnswerEvaluationResult> EvaluateAsync(
-        AnswerEvaluationRequest request, CancellationToken cancellationToken)
+        AnswerEvaluationRequest request, ExplanationLanguage language, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(
             request.UserAnswer.Length, AnswerEvaluationRequest.MaximumAnswerLength);
@@ -53,7 +54,11 @@ public sealed class AnswerEvaluator(StructuredGenerator generator, ILogger<Answe
         try
         {
             var review = await generator
-                .GenerateAsync<AnswerReview>(CreateRequest(request), Validate, cancellationToken).ConfigureAwait(false);
+                .GenerateAsync<AnswerReview>(
+                    CreateRequest(request, language),
+                    value => Validate(value, request.Exercise.Type, language),
+                    cancellationToken)
+                .ConfigureAwait(false);
             return new AnswerEvaluationResult
             {
                 Verdict = review.Verdict,
@@ -85,7 +90,7 @@ public sealed class AnswerEvaluator(StructuredGenerator generator, ILogger<Answe
         Source = source
     };
 
-    private static string? Validate(AnswerReview review)
+    private static string? Validate(AnswerReview review, ExerciseType type, ExplanationLanguage language)
     {
         if (review.IsFullyCorrect != review.Verdict.IsCorrect())
         {
@@ -107,24 +112,40 @@ public sealed class AnswerEvaluator(StructuredGenerator generator, ILogger<Answe
             return "An answer that is not correct must have mistakes and a corrected answer.";
         }
 
-        return review.Mistakes.All(mistake => UkrainianText.IsValid(mistake.Comment))
+        // The corrected answer of an open-ended exercise is an explanation too. An incorrect answer does not use it.
+        if (language == ExplanationLanguage.English && ExerciseDefinition.Get(type).IsOpenEnded
+            && review.Verdict != AnswerVerdict.Incorrect
+            && !AnswerText.IsExplanation(review.CorrectedAnswer, language))
+        {
+            return ExercisePrompts.AddQuotationAdvice("correctedAnswer must be in English.", language);
+        }
+
+        return review.Mistakes.All(mistake => AnswerText.IsExplanation(mistake.Comment, language))
             ? null
-            : "Each comment must be in Ukrainian.";
+            : ExercisePrompts.AddQuotationAdvice($"Each comment must be in {language}.", language);
     }
 
-    private static ModelRequest CreateRequest(AnswerEvaluationRequest request)
+    private static ModelRequest CreateRequest(AnswerEvaluationRequest request, ExplanationLanguage language)
     {
         var exercise = request.Exercise;
         var definition = ExerciseDefinition.Get(exercise.Type);
+        var isEnglish = language == ExplanationLanguage.English;
+        var correctedExplanation = isEnglish
+            ? $"a short correct explanation in simple English. {ExercisePrompts.QuoteUkrainian}"
+            : "a short correct explanation in Ukrainian.";
+        var comment = isEnglish
+            ? $"one short English sentence about this mistake, simple enough for a CEFR {exercise.Difficulty} student. "
+              + ExercisePrompts.QuoteUkrainian
+            : "one short Ukrainian sentence about this mistake.";
         var criteria = definition.IsOpenEnded
             ? "Judge only whether the student found the mistake in the sentence and explained it correctly. "
-              + "Ignore the style and the language of the explanation. correctedAnswer: a short correct explanation in Ukrainian."
+              + $"Ignore the style and the language of the explanation. correctedAnswer: {correctedExplanation}"
             : "The reference answer is not the only possible answer. Accept another answer when it is correct, natural, "
               + "fits the task and uses the topic. correctedAnswer: the student's answer with the smallest necessary corrections.";
 
         return new ModelRequest
         {
-            SystemPrompt = ExercisePrompts.TeacherPrompt,
+            SystemPrompt = ExercisePrompts.GetTeacherPrompt(language),
             Prompt = $"""
                 Evaluate the answer of a student.
 
@@ -145,7 +166,7 @@ public sealed class AnswerEvaluator(StructuredGenerator generator, ILogger<Answe
                 or when the question gives a verb in parentheses and the student used another verb.
                 isFullyCorrect: true when solvesTask is true and a teacher would give the full score for the language.
                 mistakes: an empty list when isFullyCorrect is true. Otherwise every real mistake. actual: the wrong words of the student, or an empty string.
-                expected: the correct words, or an empty string. comment: one short Ukrainian sentence about this mistake.
+                expected: the correct words, or an empty string. comment: {comment}
 
                 verdict:
                 CorrectAlternative - fully correct, no mistakes.

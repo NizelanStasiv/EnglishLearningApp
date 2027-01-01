@@ -12,6 +12,13 @@ internal static class ExercisePrompts
         "You are a careful English teacher for Ukrainian students. "
         + "Your English is natural and correct. Your explanations are in correct Ukrainian, never in Russian.";
 
+    private const string EnglishTeacherPrompt =
+        "You are a careful English teacher for Ukrainian students. "
+        + "Your English is natural and correct. Your explanations are in simple English, not in Ukrainian or Russian.";
+
+    /// <summary>Keeps an English explanation valid when it must name a Ukrainian word.</summary>
+    public const string QuoteUkrainian = "Write Ukrainian words only inside quotation marks.";
+
     private const int ChoiceCount = 4;
 
     private static readonly Dictionary<ExerciseType, string> TypeInstructions = new()
@@ -45,14 +52,35 @@ internal static class ExercisePrompts
             + "answer: one or two sentences in Ukrainian that name the mistake and give the corrected English sentence."
     };
 
+    private const string EnglishGrammarMistakeInstruction =
+        "question: an English sentence with exactly one typical grammar mistake. "
+        + "answer: one or two sentences in simple English that name the mistake and give the corrected English sentence.";
+
+    public static string GetTeacherPrompt(ExplanationLanguage language) =>
+        language == ExplanationLanguage.English ? EnglishTeacherPrompt : TeacherPrompt;
+
+    /// <summary>Completes a retry problem about the language of a text.</summary>
+    public static string AddQuotationAdvice(string problem, ExplanationLanguage language) =>
+        language == ExplanationLanguage.English ? $"{problem} {QuoteUkrainian}" : problem;
+
     public static bool IsSupported(ExerciseType type) => TypeInstructions.ContainsKey(type);
 
     /// <summary>The application makes the question of this type from the answer.</summary>
     public static bool HasGeneratedQuestion(ExerciseType type) => type != ExerciseType.BuildSentenceFromWords;
 
-    public static ModelRequest CreateGeneration(ExerciseGenerationRequest request, int count, IEnumerable<string> usedTexts)
+    public static ModelRequest CreateGeneration(
+        ExerciseGenerationRequest request, int count, IEnumerable<string> usedTexts, ExplanationLanguage language)
     {
         var difficulty = request.Difficulty ?? request.Level;
+        var isEnglish = language == ExplanationLanguage.English;
+        var typeInstruction = isEnglish && request.Type == ExerciseType.ExplainGrammarMistake
+            ? EnglishGrammarMistakeInstruction
+            : TypeInstructions[request.Type];
+        var explanationInstruction = isEnglish
+            ? "explanation: one or two simple English sentences that explain why the answer is correct in this "
+              + $"sentence. Name the rule. Use words that a CEFR {request.Level} student knows. {QuoteUkrainian}"
+            : "explanation: one or two Ukrainian sentences that explain why the answer is correct in this "
+              + "sentence. Name the rule. Use the English names of the tenses.";
         var prompt = new StringBuilder()
             .AppendLine($"Create {count} different English exercises.")
             .AppendLine($"Topic: {request.Topic.Name}")
@@ -60,9 +88,8 @@ internal static class ExercisePrompts
             .AppendLine($"Difficulty: CEFR {difficulty}. The student has level {request.Level}.")
             .AppendLine()
             .AppendLine("Fields of each exercise:")
-            .AppendLine(TypeInstructions[request.Type])
-            .AppendLine("explanation: one or two Ukrainian sentences that explain why the answer is correct in this "
-                + "sentence. Name the rule. Use the English names of the tenses.")
+            .AppendLine(typeInstruction)
+            .AppendLine(explanationInstruction)
             .AppendLine()
             .AppendLine("Use different situations and verbs. Check every answer before you write it.");
 
@@ -80,7 +107,7 @@ internal static class ExercisePrompts
 
         return new ModelRequest
         {
-            SystemPrompt = TeacherPrompt,
+            SystemPrompt = GetTeacherPrompt(language),
             Prompt = prompt.ToString(),
             MaxTokens = 300 + (count * 350),
             Temperature = 0.8f,

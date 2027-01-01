@@ -14,5 +14,10 @@ public interface ISettingsStore
     /// <summary>Returns the default settings when nothing was saved.</summary>
     Task<UserSettings> GetUserSettingsAsync(CancellationToken cancellationToken);
 
-    Task SaveUserSettingsAsync(UserSettings settings, CancellationToken cancellationToken);
+    /// <summary>
+    /// Reads the settings, applies <paramref name="change"/> and saves the result as one operation, so callers
+    /// that change different settings do not overwrite each other. <paramref name="change"/> runs on a
+    /// background thread. It must only create the new value and must not call this store.
+    /// </summary>
+    Task UpdateUserSettingsAsync(Func<UserSettings, UserSettings> change, CancellationToken cancellationToken);
 }

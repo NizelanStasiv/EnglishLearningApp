@@ -2,11 +2,7 @@ namespace EnglishLearningApp.Presentation.Services;
 
 public interface INavigationService
 {
-    bool CanGoBack { get; }
-
-    void NavigateTo(string pageKey, object? parameter = null);
-
-    void GoBack();
+    void NavigateTo(string pageKey);
 
     event EventHandler<string>? Navigated;
 }

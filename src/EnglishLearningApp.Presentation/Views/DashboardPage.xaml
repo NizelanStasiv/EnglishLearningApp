@@ -16,107 +16,214 @@
         </ResourceDictionary>
     </Page.Resources>
 
-    <ScrollViewer Padding="32">
-        <StackPanel Spacing="24">
-            <TextBlock
-                Text="{x:Bind ViewModel.WelcomeMessage, Mode=OneWay}"
-                Style="{StaticResource TitleLargeTextBlockStyle}" />
+    <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Narrow" />
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="850" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="CardsGrid.RowSpacing" Value="0" />
+                        <Setter Target="LevelCard.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TodayCard.(Grid.Row)" Value="0" />
+                        <Setter Target="TodayCard.(Grid.Column)" Value="1" />
+                        <Setter Target="TodayCard.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="StatusCard.(Grid.Row)" Value="0" />
+                        <Setter Target="StatusCard.(Grid.Column)" Value="2" />
+                        <Setter Target="StatusCard.(Grid.ColumnSpan)" Value="1" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
 
-            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+        <ScrollViewer Padding="32">
+            <Grid>
+                <StackPanel Style="{StaticResource PageContentStyle}">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.WelcomeMessage, Mode=OneWay}"
+                        Style="{StaticResource TitleLargeTextBlockStyle}" />
 
-            <InfoBar AutomationProperties.AutomationId="DashboardMessage"
-                     IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
-                     IsClosable="False"
-                     Severity="Error"
-                     Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+                    <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
 
-            <Grid ColumnSpacing="16" RowSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+                    <InfoBar AutomationProperties.AutomationId="DashboardMessage"
+                             IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                             IsClosable="False"
+                             Severity="Error"
+                             Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
 
-                <!-- Current Level Card -->
-                <Border Grid.Column="0" Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Current Level" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock AutomationProperties.AutomationId="CurrentLevel"
-                                   Text="{x:Bind ViewModel.CurrentLevel, Mode=OneWay}"
-                                   Style="{StaticResource SubtitleTextBlockStyle}" />
-                    </StackPanel>
-                </Border>
+                    <Grid x:Name="CardsGrid" ColumnSpacing="16" RowSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                <!-- Today's Progress Card -->
-                <Border Grid.Column="1" Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Today's Progress" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock AutomationProperties.AutomationId="TodayCompleted"
-                                   Text="{x:Bind ViewModel.TodayText, Mode=OneWay}"
-                                   TextWrapping="Wrap"
-                                   Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock AutomationProperties.AutomationId="TodayCorrect"
-                                   Text="{x:Bind ViewModel.TodayCorrectText, Mode=OneWay}"
-                                   Style="{StaticResource CardDetailStyle}" />
-                    </StackPanel>
-                </Border>
+                        <!-- Current Level Card -->
+                        <Border x:Name="LevelCard" Grid.ColumnSpan="3" Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Current Level" Style="{StaticResource CardCaptionStyle}" />
+                                <TextBlock AutomationProperties.AutomationId="CurrentLevel"
+                                           Text="{x:Bind ViewModel.CurrentLevel, Mode=OneWay}"
+                                           Style="{StaticResource SubtitleTextBlockStyle}" />
+                            </StackPanel>
+                        </Border>
 
-                <!-- AI Status Card -->
-                <Border Grid.Column="2" Style="{StaticResource CardStyle}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="AI Status" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
-                                   TextWrapping="Wrap"
-                                   Style="{StaticResource SubtitleTextBlockStyle}" />
-                    </StackPanel>
-                </Border>
+                        <!-- Today's Progress Card -->
+                        <Border x:Name="TodayCard" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Today's Progress" Style="{StaticResource CardCaptionStyle}" />
+                                <TextBlock AutomationProperties.AutomationId="TodayCompleted"
+                                           Text="{x:Bind ViewModel.TodayText, Mode=OneWay}"
+                                           TextWrapping="Wrap"
+                                           Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <TextBlock AutomationProperties.AutomationId="TodayCorrect"
+                                           Text="{x:Bind ViewModel.TodayCorrectText, Mode=OneWay}"
+                                           Style="{StaticResource CardDetailStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- AI Status Card -->
+                        <Border x:Name="StatusCard" Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="AI Status" Style="{StaticResource CardCaptionStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
+                                           TextWrapping="Wrap"
+                                           Style="{StaticResource SubtitleTextBlockStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Recommended for you" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock AutomationProperties.AutomationId="NoRecommendations"
+                                       Text="You completed every topic at this level. Select a higher level on the Exercises page."
+                                       Visibility="{x:Bind ViewModel.HasNoRecommendations, Mode=OneWay}"
+                                       Style="{StaticResource CardDetailStyle}" />
+                            <ItemsControl AutomationProperties.AutomationId="Recommendations"
+                                          ItemsSource="{x:Bind ViewModel.Recommendations, Mode=OneWay}"
+                                          IsTabStop="False">
+                                <ItemsControl.ItemContainerTransitions>
+                                    <TransitionCollection>
+                                        <EntranceThemeTransition />
+                                    </TransitionCollection>
+                                </ItemsControl.ItemContainerTransitions>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:RecommendationItem">
+                                        <Grid ColumnSpacing="16" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{x:Bind TopicName}"
+                                                           TextWrapping="Wrap"
+                                                           Style="{StaticResource CardValueStyle}" />
+                                                <TextBlock Text="{x:Bind ReasonText}"
+                                                           Style="{StaticResource CardDetailStyle}" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Content="Practice"
+                                                    VerticalAlignment="Center"
+                                                    Command="{x:Bind PracticeCommand}"
+                                                    AutomationProperties.AutomationId="{x:Bind ButtonId}"
+                                                    AutomationProperties.Name="{x:Bind ButtonName}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Recent exercises" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock AutomationProperties.AutomationId="NoRecentExercises"
+                                       Text="No answered exercises yet."
+                                       Visibility="{x:Bind ViewModel.HasNoRecentExercises, Mode=OneWay}"
+                                       Style="{StaticResource CardDetailStyle}" />
+                            <ItemsControl AutomationProperties.AutomationId="RecentExercises"
+                                          ItemsSource="{x:Bind ViewModel.RecentExercises, Mode=OneWay}"
+                                          IsTabStop="False">
+                                <ItemsControl.ItemContainerTransitions>
+                                    <TransitionCollection>
+                                        <EntranceThemeTransition />
+                                    </TransitionCollection>
+                                </ItemsControl.ItemContainerTransitions>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:RecentExerciseItem">
+                                        <StackPanel Margin="0,0,0,12">
+                                            <TextBlock Text="{x:Bind Title}"
+                                                       TextWrapping="Wrap"
+                                                       Style="{StaticResource CardValueStyle}" />
+                                            <TextBlock Text="{x:Bind Question}"
+                                                       TextWrapping="NoWrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Style="{StaticResource BodyTextBlockStyle}" />
+                                            <TextBlock Style="{StaticResource CardDetailStyle}">
+                                                <Run Text="{x:Bind ResultText}" /><Run Text=" · " /><Run Text="{x:Bind TimeText}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="All answers" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock AutomationProperties.AutomationId="TotalResult"
+                                       Text="{x:Bind ViewModel.TotalText, Mode=OneWay}"
+                                       TextWrapping="Wrap"
+                                       Style="{StaticResource SubtitleTextBlockStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Repeated mistakes" Style="{StaticResource CardCaptionStyle}" />
+                            <TextBlock AutomationProperties.AutomationId="NoRepeatedMistakes"
+                                       Text="No repeated mistakes yet."
+                                       Visibility="{x:Bind ViewModel.HasNoRepeatedMistakes, Mode=OneWay}"
+                                       Style="{StaticResource CardDetailStyle}" />
+                            <ItemsControl AutomationProperties.AutomationId="RepeatedMistakes"
+                                          ItemsSource="{x:Bind ViewModel.RepeatedMistakes, Mode=OneWay}"
+                                          IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:RepeatedMistakeItem">
+                                        <Grid ColumnSpacing="16" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{x:Bind MistakeName}"
+                                                           TextWrapping="Wrap"
+                                                           Style="{StaticResource CardValueStyle}" />
+                                                <TextBlock Text="{x:Bind TopicName}"
+                                                           TextWrapping="Wrap"
+                                                           Style="{StaticResource CardDetailStyle}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{x:Bind CountText}"
+                                                       VerticalAlignment="Center"
+                                                       Style="{StaticResource CardDetailStyle}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </Grid>
-
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="All answers" Style="{StaticResource CardCaptionStyle}" />
-                    <TextBlock AutomationProperties.AutomationId="TotalResult"
-                               Text="{x:Bind ViewModel.TotalText, Mode=OneWay}"
-                               TextWrapping="Wrap"
-                               Style="{StaticResource SubtitleTextBlockStyle}" />
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Repeated mistakes" Style="{StaticResource CardCaptionStyle}" />
-                    <TextBlock AutomationProperties.AutomationId="NoRepeatedMistakes"
-                               Text="No repeated mistakes yet."
-                               Visibility="{x:Bind ViewModel.HasNoRepeatedMistakes, Mode=OneWay}"
-                               Style="{StaticResource CardDetailStyle}" />
-                    <ItemsControl AutomationProperties.AutomationId="RepeatedMistakes"
-                                  ItemsSource="{x:Bind ViewModel.RepeatedMistakes, Mode=OneWay}"
-                                  IsTabStop="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="viewModels:RepeatedMistakeItem">
-                                <Grid ColumnSpacing="16" Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="{x:Bind MistakeName}"
-                                                   TextWrapping="Wrap"
-                                                   Style="{StaticResource CardValueStyle}" />
-                                        <TextBlock Text="{x:Bind TopicName}"
-                                                   TextWrapping="Wrap"
-                                                   Style="{StaticResource CardDetailStyle}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{x:Bind CountText}"
-                                               VerticalAlignment="Center"
-                                               Style="{StaticResource CardDetailStyle}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Page>

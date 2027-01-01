@@ -20,8 +20,6 @@ public class NavigationService : INavigationService
         _pageFactory = pageFactory;
     }
 
-    public bool CanGoBack => false; // Back navigation not implemented in Phase 1
-
     public event EventHandler<string>? Navigated;
 
     public void Initialize(Frame frame)
@@ -29,7 +27,7 @@ public class NavigationService : INavigationService
         _frame = frame;
     }
 
-    public void NavigateTo(string pageKey, object? parameter = null)
+    public void NavigateTo(string pageKey)
     {
         if (_frame is null)
         {
@@ -51,10 +49,5 @@ public class NavigationService : INavigationService
         _frame.Content = page;
         _currentPageKey = pageKey;
         Navigated?.Invoke(this, pageKey);
-    }
-
-    public void GoBack()
-    {
-        // Back navigation will be implemented in a later phase
     }
 }

@@ -27,7 +27,7 @@ public enum MistakeKind
 
 /// <param name="Actual">Text that the user wrote.</param>
 /// <param name="Expected">Text that is correct.</param>
-/// <param name="Comment">Explanation in Ukrainian.</param>
+/// <param name="Comment">Explanation in the language that the user selected.</param>
 public sealed record AnswerMistake(
     MistakeKind Kind, string? Actual = null, string? Expected = null, string? Comment = null);
 

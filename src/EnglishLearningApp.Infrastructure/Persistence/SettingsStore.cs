@@ -1,5 +1,7 @@
 using EnglishLearningApp.Application.Interfaces;
+using EnglishLearningApp.Domain.Enums;
 using EnglishLearningApp.Domain.Learning;
+using Microsoft.EntityFrameworkCore;
 
 namespace EnglishLearningApp.Infrastructure.Persistence;
 
@@ -40,19 +42,20 @@ internal sealed class SettingsStore(LearningDatabase database) : ISettingsStore
     public Task<UserSettings> GetUserSettingsAsync(CancellationToken cancellationToken) =>
         database.ExecuteAsync(
             async (context, token) =>
-            {
-                var entity = await context.UserSettings.FindAsync([LearningDbContext.SingleRowId], token);
-                return new UserSettings { SelectedModelId = entity?.SelectedModelId };
-            },
+                ToSettings(await context.UserSettings.FindAsync([LearningDbContext.SingleRowId], token)),
             cancellationToken);
 
-    public Task SaveUserSettingsAsync(UserSettings settings, CancellationToken cancellationToken)
+    public Task UpdateUserSettingsAsync(
+        Func<UserSettings, UserSettings> change, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(change);
         return database.ExecuteAsync(
             async (context, token) =>
             {
+                // The transaction takes the write lock before the read, so another instance cannot write between.
+                await using var transaction = await context.Database.BeginTransactionAsync(token);
                 var entity = await context.UserSettings.FindAsync([LearningDbContext.SingleRowId], token);
+                var settings = change(ToSettings(entity));
                 if (entity is null)
                 {
                     entity = new UserSettingsEntity { Id = LearningDbContext.SingleRowId };
@@ -60,9 +63,34 @@ internal sealed class SettingsStore(LearningDatabase database) : ISettingsStore
                 }
 
                 entity.SelectedModelId = settings.SelectedModelId;
+                entity.Theme = settings.Theme.ToString();
+                entity.ExplanationLanguage = settings.ExplanationLanguage.ToString();
+                entity.UseCpuOnly = settings.UseCpuOnly;
+                entity.StartModelOnLaunch = settings.StartModelOnLaunch;
                 await context.SaveChangesAsync(token);
+                await transaction.CommitAsync(token);
             },
             cancellationToken);
+    }
+
+    private static UserSettings ToSettings(UserSettingsEntity? entity)
+    {
+        var defaults = new UserSettings();
+        if (entity is null)
+        {
+            return defaults;
+        }
+
+        return new UserSettings
+        {
+            SelectedModelId = entity.SelectedModelId,
+            Theme = StoredEnum.TryParse(entity.Theme, out AppTheme theme) ? theme : defaults.Theme,
+            ExplanationLanguage = StoredEnum.TryParse(entity.ExplanationLanguage, out ExplanationLanguage language)
+                ? language
+                : defaults.ExplanationLanguage,
+            UseCpuOnly = entity.UseCpuOnly,
+            StartModelOnLaunch = entity.StartModelOnLaunch
+        };
     }
 
     // An unreadable value gets the default, so the other choices of the user stay.
@@ -71,9 +99,9 @@ internal sealed class SettingsStore(LearningDatabase database) : ISettingsStore
         var defaults = new LearningProfile();
         return new LearningProfile
         {
-            Level = StoredEnum.TryParse(entity.Level, out Domain.Enums.DifficultyLevel level) ? level : defaults.Level,
+            Level = StoredEnum.TryParse(entity.Level, out DifficultyLevel level) ? level : defaults.Level,
             TopicId = entity.TopicId,
-            ExerciseType = StoredEnum.TryParse(entity.ExerciseType, out Domain.Enums.ExerciseType type)
+            ExerciseType = StoredEnum.TryParse(entity.ExerciseType, out ExerciseType type)
                 ? type
                 : defaults.ExerciseType,
             ExerciseCount = entity.ExerciseCount,

@@ -11,7 +11,7 @@ public sealed record Exercise
     public required string Question { get; init; }
     public required string ExpectedAnswer { get; init; }
 
-    /// <summary>Explanation of the expected answer in Ukrainian.</summary>
+    /// <summary>Explanation of the expected answer in the language that the user selected.</summary>
     public required string Explanation { get; init; }
 
     /// <summary>Empty when the user types the answer.</summary>

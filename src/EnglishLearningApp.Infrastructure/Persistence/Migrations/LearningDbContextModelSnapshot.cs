@@ -154,8 +154,22 @@ namespace EnglishLearningApp.Infrastructure.Persistence.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ExplanationLanguage")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SelectedModelId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("StartModelOnLaunch")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("UseCpuOnly")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

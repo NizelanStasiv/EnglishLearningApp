@@ -11,5 +11,7 @@ public sealed partial class SettingsPage : Page
     {
         ViewModel = viewModel;
         InitializeComponent();
+
+        Loaded += (_, _) => ViewModel.LoadCommand.Execute(null);
     }
 }

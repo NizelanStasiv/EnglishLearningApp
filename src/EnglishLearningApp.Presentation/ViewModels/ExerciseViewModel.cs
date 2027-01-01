@@ -18,9 +18,22 @@ public partial class ExerciseViewModel : ObservableObject
     private readonly IModelCatalog _modelCatalog;
     private readonly IModelRuntimeManager _runtimeManager;
     private readonly ILogger<ExerciseViewModel> _logger;
-    private readonly LearningProfile _initialProfile;
+    [Flags]
+    private enum Options
+    {
+        None = 0,
+        Level = 1,
+        Topic = 2,
+        Type = 4,
+        Count = 8,
+        Instructions = 16
+    }
+
     private bool _isProfileRead;
+    private bool _isApplyingProfile;
+    private Options _chosenOptions; // A stored profile does not replace these.
     private string? _selectedModelId;
+    private string? _seenModelId;
     private int _generation;
 
     public ExerciseViewModel(
@@ -41,14 +54,14 @@ public partial class ExerciseViewModel : ObservableObject
         _runtimeManager = runtimeManager;
         _logger = logger;
         Runtime = runtime;
-        _initialProfile = CreateProfile();
         runtime.StatusUpdated += (_, _) =>
         {
             OnPropertyChanged(nameof(NeedsModel));
             OnPropertyChanged(nameof(CanRunSelectedModel));
             GenerateCommand.NotifyCanExecuteChanged();
-            if (runtime.LastReadyModelId is { } id && id != _selectedModelId)
+            if (runtime.LastReadyModelId != _seenModelId)
             {
+                _seenModelId = runtime.LastReadyModelId;
                 // It handles every error.
                 _ = LoadSelectedModelAsync();
             }
@@ -126,6 +139,24 @@ public partial class ExerciseViewModel : ObservableObject
 
     private int CorrectCount => Exercises.Count(item => item.Evaluation?.Verdict.IsCorrect() == true);
 
+    partial void OnSelectedLevelChanged(DifficultyLevel value) => MarkChosen(Options.Level);
+
+    partial void OnSelectedTopicChanged(GrammarTopic value) => MarkChosen(Options.Topic);
+
+    partial void OnSelectedTypeChanged(ExerciseDefinition value) => MarkChosen(Options.Type);
+
+    partial void OnSelectedCountChanged(int value) => MarkChosen(Options.Count);
+
+    partial void OnCustomInstructionsChanged(string value) => MarkChosen(Options.Instructions);
+
+    private void MarkChosen(Options option)
+    {
+        if (!_isApplyingProfile)
+        {
+            _chosenOptions |= option;
+        }
+    }
+
     private bool CanGenerate() => Runtime.Status.State == RuntimeState.Ready;
 
     /// <summary>Called each time the page is shown.</summary>
@@ -139,6 +170,29 @@ public partial class ExerciseViewModel : ObservableObject
         }
 
         await LoadSelectedModelAsync();
+    }
+
+    /// <summary>
+    /// Sets options that the user selected on another page. It does not start a generation and does not change
+    /// the current exercises. A null value keeps the option.
+    /// </summary>
+    public async Task SetOptionsAsync(
+        DifficultyLevel? level = null, string? topicId = null, ExerciseType? type = null, int? count = null)
+    {
+        // Marked before the read, so that the stored profile does not replace a requested value.
+        _chosenOptions |= (level is null ? Options.None : Options.Level)
+            | (topicId is null ? Options.None : Options.Topic)
+            | (type is null ? Options.None : Options.Type)
+            | (count is null ? Options.None : Options.Count);
+        if (!_isProfileRead)
+        {
+            await LoadProfileAsync();
+        }
+
+        SelectedLevel = level ?? SelectedLevel;
+        SelectedTopic = Topics.FirstOrDefault(topic => topic.Id == topicId) ?? SelectedTopic;
+        SelectedType = type is { } value ? ExerciseDefinition.Get(value) : SelectedType;
+        SelectedCount = count is { } number && Counts.Contains(number) ? number : SelectedCount;
     }
 
     [RelayCommand]
@@ -165,19 +219,10 @@ public partial class ExerciseViewModel : ObservableObject
                 Message = string.Empty;
             }
 
-            // The choices that the user made stay.
-            if (profile is null || CreateProfile() != _initialProfile)
+            if (profile is not null)
             {
-                return;
+                ApplyProfile(profile);
             }
-
-            SelectedLevel = profile.Level;
-            SelectedTopic = Topics.FirstOrDefault(topic => topic.Id == profile.TopicId) ?? SelectedTopic;
-            SelectedType = ExerciseDefinition.Get(profile.ExerciseType);
-            SelectedCount = Counts.Contains(profile.ExerciseCount) ? profile.ExerciseCount : SelectedCount;
-            CustomInstructions = profile.CustomInstructions.Length > MaximumInstructionsLength
-                ? profile.CustomInstructions[..MaximumInstructionsLength]
-                : profile.CustomInstructions;
         }
         catch (StorageException exception)
         {
@@ -186,12 +231,54 @@ public partial class ExerciseViewModel : ObservableObject
         }
     }
 
+    /// <summary>The options that the user selected or requested stay.</summary>
+    private void ApplyProfile(LearningProfile profile)
+    {
+        bool IsFree(Options option) => (_chosenOptions & option) == Options.None;
+
+        _isApplyingProfile = true;
+        try
+        {
+            if (IsFree(Options.Level))
+            {
+                SelectedLevel = profile.Level;
+            }
+
+            if (IsFree(Options.Topic))
+            {
+                SelectedTopic = Topics.FirstOrDefault(topic => topic.Id == profile.TopicId) ?? SelectedTopic;
+            }
+
+            if (IsFree(Options.Type))
+            {
+                SelectedType = ExerciseDefinition.Get(profile.ExerciseType);
+            }
+
+            if (IsFree(Options.Count) && Counts.Contains(profile.ExerciseCount))
+            {
+                SelectedCount = profile.ExerciseCount;
+            }
+
+            if (IsFree(Options.Instructions))
+            {
+                CustomInstructions = profile.CustomInstructions.Length > MaximumInstructionsLength
+                    ? profile.CustomInstructions[..MaximumInstructionsLength]
+                    : profile.CustomInstructions;
+            }
+        }
+        finally
+        {
+            _isApplyingProfile = false;
+        }
+    }
+
     private async Task LoadSelectedModelAsync()
     {
         try
         {
             // The model that was ready last is newer than the stored one, which can still be saving.
-            var id = Runtime.LastReadyModelId
+            var chosenId = Runtime.LastReadyModelId;
+            var id = chosenId
                 ?? (await _settingsStore.GetUserSettingsAsync(CancellationToken.None)).SelectedModelId;
             var text = string.Empty;
             if (id is not null && await _modelManager.IsModelInstalledAsync(id))
@@ -203,8 +290,8 @@ public partial class ExerciseViewModel : ObservableObject
                 }
             }
 
-            // A model that became ready during this load has its own load.
-            if (id != (Runtime.LastReadyModelId ?? id))
+            // A choice that changed during this load has its own load.
+            if (chosenId != Runtime.LastReadyModelId)
             {
                 return;
             }
@@ -261,9 +348,14 @@ public partial class ExerciseViewModel : ObservableObject
     {
         var generation = ++_generation;
         Message = string.Empty;
+        if (!_isProfileRead)
+        {
+            await LoadProfileAsync();
+        }
+
         var profile = CreateProfile();
-        // Untouched options must not replace a stored profile that was not read yet.
-        if (_isProfileRead || profile != _initialProfile)
+        // Untouched options must not replace a stored profile that was not read.
+        if (_isProfileRead)
         {
             // The command does not wait for saves, so a slow database does not keep it busy.
             _ = SaveInBackgroundAsync(

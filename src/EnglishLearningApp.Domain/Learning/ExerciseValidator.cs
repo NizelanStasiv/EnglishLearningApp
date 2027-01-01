@@ -1,3 +1,5 @@
+using EnglishLearningApp.Domain.Enums;
+
 namespace EnglishLearningApp.Domain.Learning;
 
 /// <summary>Finds problems in an exercise before the application shows it.</summary>
@@ -8,7 +10,8 @@ public static class ExerciseValidator
 
     private const int MaximumTextLength = 600;
 
-    public static IReadOnlyList<string> Validate(Exercise exercise)
+    public static IReadOnlyList<string> Validate(
+        Exercise exercise, ExplanationLanguage language = ExplanationLanguage.Ukrainian)
     {
         var definition = ExerciseDefinition.Get(exercise.Type);
         var problems = new List<string>();
@@ -30,9 +33,18 @@ public static class ExerciseValidator
             problems.Add("Ukrainian text must not contain Russian letters.");
         }
 
-        if (!AnswerText.HasCyrillic(exercise.Explanation))
+        if (language == ExplanationLanguage.Ukrainian)
         {
-            problems.Add("The explanation must be in Ukrainian.");
+            if (!AnswerText.HasCyrillic(exercise.Explanation))
+            {
+                problems.Add("The explanation must be in Ukrainian.");
+            }
+        }
+        else if (!AnswerText.IsExplanation(exercise.Explanation, language)
+            // The expected answer of an open-ended exercise is an explanation too.
+            || (definition.IsOpenEnded && !AnswerText.IsExplanation(exercise.ExpectedAnswer, language)))
+        {
+            problems.Add("The explanation must be in English.");
         }
 
         if (definition.HasChoices)

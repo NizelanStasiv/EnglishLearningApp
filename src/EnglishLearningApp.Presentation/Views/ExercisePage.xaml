@@ -121,120 +121,159 @@
         </ResourceDictionary>
     </Page.Resources>
 
-    <ScrollViewer Padding="32">
-        <StackPanel Spacing="16">
-            <TextBlock Text="Exercises" Style="{StaticResource TitleLargeTextBlockStyle}" />
+    <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="Narrow" />
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="850" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="OptionsGrid.RowSpacing" Value="0" />
+                        <Setter Target="LevelBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TopicBox.(Grid.Column)" Value="1" />
+                        <Setter Target="TopicBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="TypeBox.(Grid.Row)" Value="0" />
+                        <Setter Target="TypeBox.(Grid.Column)" Value="2" />
+                        <Setter Target="TypeBox.(Grid.ColumnSpan)" Value="1" />
+                        <Setter Target="CountBox.(Grid.Row)" Value="0" />
+                        <Setter Target="TopicColumn.Width" Value="3*" />
+                        <Setter Target="TypeColumn.Width" Value="3*" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
 
-            <InfoBar IsOpen="{x:Bind ViewModel.NeedsModel, Mode=OneWay}"
-                     IsClosable="False"
-                     Severity="Informational"
-                     Title="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
-                     Message="Open AI Models and run a model to create exercises.">
-                <InfoBar.ActionButton>
-                    <Button AutomationProperties.AutomationId="RunSelectedModel"
-                            Content="{x:Bind ViewModel.RunModelText, Mode=OneWay}"
-                            Command="{x:Bind ViewModel.RunSelectedModelCommand}"
-                            Visibility="{x:Bind ViewModel.CanRunSelectedModel, Mode=OneWay}" />
-                </InfoBar.ActionButton>
-            </InfoBar>
+        <ScrollViewer Padding="32">
+            <Grid>
+                <StackPanel Style="{StaticResource PageContentStyle}">
+                    <TextBlock Text="Exercises" Style="{StaticResource TitleLargeTextBlockStyle}" />
 
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="12">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="3*" />
-                            <ColumnDefinition Width="3*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ComboBox Header="Level"
-                                  AutomationProperties.AutomationId="Level"
-                                  HorizontalAlignment="Stretch"
-                                  ItemsSource="{x:Bind ViewModel.Levels}"
-                                  SelectedItem="{x:Bind ViewModel.SelectedLevel, Mode=TwoWay}" />
-                        <ComboBox Grid.Column="1"
-                                  Header="Topic"
-                                  AutomationProperties.AutomationId="Topic"
-                                  HorizontalAlignment="Stretch"
-                                  ItemsSource="{x:Bind ViewModel.Topics}"
-                                  SelectedItem="{x:Bind ViewModel.SelectedTopic, Mode=TwoWay}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="learning:GrammarTopic">
-                                    <TextBlock Text="{x:Bind Name}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <ComboBox Grid.Column="2"
-                                  Header="Exercise type"
-                                  AutomationProperties.AutomationId="ExerciseType"
-                                  HorizontalAlignment="Stretch"
-                                  ItemsSource="{x:Bind ViewModel.Types}"
-                                  SelectedItem="{x:Bind ViewModel.SelectedType, Mode=TwoWay}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="learning:ExerciseDefinition">
-                                    <TextBlock Text="{x:Bind Name}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <ComboBox Grid.Column="3"
-                                  Header="Number"
-                                  AutomationProperties.AutomationId="Count"
-                                  HorizontalAlignment="Stretch"
-                                  ItemsSource="{x:Bind ViewModel.Counts}"
-                                  SelectedItem="{x:Bind ViewModel.SelectedCount, Mode=TwoWay}" />
-                    </Grid>
-                    <TextBox Header="Your wishes (optional)"
-                             AutomationProperties.AutomationId="Wishes"
-                             PlaceholderText="For example: sentences about travel"
-                             MaxLength="{x:Bind ViewModel.MaximumInstructionsLength}"
-                             Text="{x:Bind ViewModel.CustomInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Create exercises"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Command="{x:Bind ViewModel.GenerateCommand}" />
-                        <Button Content="Cancel"
-                                Command="{x:Bind ViewModel.GenerateCancelCommand}"
-                                Visibility="{x:Bind ViewModel.GenerateCommand.IsRunning, Mode=OneWay}" />
-                    </StackPanel>
-                    <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.GenerateCommand.IsRunning, Mode=OneWay}">
-                        <TextBlock Text="The model creates the exercises and then checks them."
-                                   Style="{StaticResource CardCaptionStyle}" />
-                        <ProgressBar IsIndeterminate="True" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+                    <InfoBar IsOpen="{x:Bind ViewModel.NeedsModel, Mode=OneWay}"
+                             IsClosable="False"
+                             Severity="Informational"
+                             Title="{x:Bind ViewModel.Runtime.StatusText, Mode=OneWay}"
+                             Message="Open AI Models and run a model to create exercises.">
+                        <InfoBar.ActionButton>
+                            <Button AutomationProperties.AutomationId="RunSelectedModel"
+                                    Content="{x:Bind ViewModel.RunModelText, Mode=OneWay}"
+                                    Command="{x:Bind ViewModel.RunSelectedModelCommand}"
+                                    Visibility="{x:Bind ViewModel.CanRunSelectedModel, Mode=OneWay}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
 
-            <InfoBar IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
-                     IsClosable="False"
-                     Severity="Warning"
-                     Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid x:Name="OptionsGrid" ColumnSpacing="12" RowSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition x:Name="TopicColumn" Width="*" />
+                                    <ColumnDefinition x:Name="TypeColumn" Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <ComboBox x:Name="LevelBox"
+                                          Grid.ColumnSpan="2"
+                                          Header="Level"
+                                          AutomationProperties.AutomationId="Level"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.Levels}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedLevel, Mode=TwoWay}" />
+                                <ComboBox x:Name="TopicBox"
+                                          Grid.Column="2"
+                                          Grid.ColumnSpan="2"
+                                          Header="Topic"
+                                          AutomationProperties.AutomationId="Topic"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.Topics}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedTopic, Mode=TwoWay}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="learning:GrammarTopic">
+                                            <TextBlock Text="{x:Bind Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <ComboBox x:Name="TypeBox"
+                                          Grid.Row="1"
+                                          Grid.ColumnSpan="3"
+                                          Header="Exercise type"
+                                          AutomationProperties.AutomationId="ExerciseType"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.Types}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedType, Mode=TwoWay}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="learning:ExerciseDefinition">
+                                            <TextBlock Text="{x:Bind Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <ComboBox x:Name="CountBox"
+                                          Grid.Row="1"
+                                          Grid.Column="3"
+                                          Header="Number"
+                                          AutomationProperties.AutomationId="Count"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.Counts}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedCount, Mode=TwoWay}" />
+                            </Grid>
+                            <TextBox Header="Your wishes (optional)"
+                                     AutomationProperties.AutomationId="Wishes"
+                                     PlaceholderText="For example: sentences about travel"
+                                     MaxLength="{x:Bind ViewModel.MaximumInstructionsLength}"
+                                     Text="{x:Bind ViewModel.CustomInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Create exercises"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Command="{x:Bind ViewModel.GenerateCommand}" />
+                                <Button Content="Cancel"
+                                        Command="{x:Bind ViewModel.GenerateCancelCommand}"
+                                        Visibility="{x:Bind ViewModel.GenerateCommand.IsRunning, Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.GenerateCommand.IsRunning, Mode=OneWay}">
+                                <TextBlock Text="The model creates the exercises and then checks them."
+                                           Style="{StaticResource CardCaptionStyle}" />
+                                <ProgressBar IsIndeterminate="True" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
 
-            <Border Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.HasExercises, Mode=OneWay}">
-                <StackPanel Spacing="16">
-                    <StackPanel Spacing="8">
-                        <TextBlock AutomationProperties.AutomationId="Progress"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}"
-                                   Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <ProgressBar Maximum="{x:Bind ViewModel.ExerciseCount, Mode=OneWay}"
-                                     Value="{x:Bind ViewModel.CompletedCount, Mode=OneWay}" />
-                    </StackPanel>
-                    <ContentControl Content="{x:Bind ViewModel.Current, Mode=OneWay}"
-                                    ContentTemplate="{StaticResource ExerciseTemplate}"
-                                    HorizontalContentAlignment="Stretch"
-                                    IsTabStop="False"
-                                    Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
-                    <InfoBar AutomationProperties.AutomationId="SaveMessage"
-                             IsOpen="{x:Bind ViewModel.HasSaveMessage, Mode=OneWay}"
+                    <InfoBar IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
                              IsClosable="False"
                              Severity="Warning"
-                             Message="{x:Bind ViewModel.SaveMessage, Mode=OneWay}" />
-                    <Button AutomationProperties.AutomationId="Next"
-                            Content="{x:Bind ViewModel.NextText, Mode=OneWay}"
-                            Command="{x:Bind ViewModel.NextCommand}"
-                            Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
+                             Message="{x:Bind ViewModel.Message, Mode=OneWay}" />
+
+                    <Border Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.HasExercises, Mode=OneWay}">
+                        <StackPanel Spacing="16">
+                            <StackPanel Spacing="8">
+                                <TextBlock AutomationProperties.AutomationId="Progress"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <ProgressBar Maximum="{x:Bind ViewModel.ExerciseCount, Mode=OneWay}"
+                                             Value="{x:Bind ViewModel.CompletedCount, Mode=OneWay}" />
+                            </StackPanel>
+                            <ContentControl Content="{x:Bind ViewModel.Current, Mode=OneWay}"
+                                            ContentTemplate="{StaticResource ExerciseTemplate}"
+                                            HorizontalContentAlignment="Stretch"
+                                            IsTabStop="False"
+                                            Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
+                            <InfoBar AutomationProperties.AutomationId="SaveMessage"
+                                     IsOpen="{x:Bind ViewModel.HasSaveMessage, Mode=OneWay}"
+                                     IsClosable="False"
+                                     Severity="Warning"
+                                     Message="{x:Bind ViewModel.SaveMessage, Mode=OneWay}" />
+                            <Button AutomationProperties.AutomationId="Next"
+                                    Content="{x:Bind ViewModel.NextText, Mode=OneWay}"
+                                    Command="{x:Bind ViewModel.NextCommand}"
+                                    Visibility="{x:Bind ViewModel.HasCurrent, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </Page>

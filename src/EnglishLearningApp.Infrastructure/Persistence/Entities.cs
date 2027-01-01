@@ -6,6 +6,10 @@ internal sealed class UserSettingsEntity
 {
     public int Id { get; set; }
     public string? SelectedModelId { get; set; }
+    public string Theme { get; set; } = string.Empty;
+    public string ExplanationLanguage { get; set; } = string.Empty;
+    public bool UseCpuOnly { get; set; }
+    public bool StartModelOnLaunch { get; set; }
 }
 
 internal sealed class LearningProfileEntity

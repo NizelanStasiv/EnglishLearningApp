@@ -1,9 +1,11 @@
 using System.Text;
+using System.Text.RegularExpressions;
+using EnglishLearningApp.Domain.Enums;
 
 namespace EnglishLearningApp.Domain.Learning;
 
 /// <summary>Compares text without regard to case, punctuation and English contractions.</summary>
-public static class AnswerText
+public static partial class AnswerText
 {
     private static readonly Dictionary<string, string> Contractions = new()
     {
@@ -48,6 +50,35 @@ public static class AnswerText
 
     /// <summary>Letters that Russian has and Ukrainian does not.</summary>
     public static bool HasRussianLetters(string text) => text.Any(character => "ыэъёЫЭЪЁ".Contains(character));
+
+    /// <summary>
+    /// True when a text that explains something is in the language. An English explanation can quote Ukrainian
+    /// words, but only inside quotation marks.
+    /// </summary>
+    public static bool IsExplanation(string? text, ExplanationLanguage language)
+    {
+        if (text is null)
+        {
+            return false;
+        }
+
+        if (language == ExplanationLanguage.Ukrainian)
+        {
+            return HasCyrillic(text) && !HasRussianLetters(text);
+        }
+
+        var ownText = Quotation().Replace(text, " ");
+        return !HasCyrillic(ownText) && ownText.Any(char.IsAsciiLetter);
+    }
+
+    // A single quote starts and ends a quotation only outside a word. Between two letters it is an apostrophe.
+    [GeneratedRegex(
+        """
+        "[^"]*"|\u201C[^\u201D]*\u201D|\u201E[^\u201C\u201D]*[\u201C\u201D]|\u00AB[^\u00BB]*\u00BB
+        |(?<!\p{L})['\u2018](?:[^'\u2018\u2019]|(?<=\p{L})['\u2019](?=\p{L}))*['\u2019](?!\p{L})
+        """,
+        RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex Quotation();
 
     private static IEnumerable<string> Expand(string word)
     {

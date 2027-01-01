@@ -3,6 +3,7 @@ using EnglishLearningApp.Application.Interfaces;
 using EnglishLearningApp.Application.Models;
 using EnglishLearningApp.Application.Services;
 using EnglishLearningApp.Domain.Enums;
+using EnglishLearningApp.Domain.Learning;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -19,6 +20,8 @@ public class ModelRuntimeManagerTests
     private string[] _installedBackends = [InferenceBackends.Vulkan, InferenceBackends.Cpu];
     private ModelRecommendation _recommendation = CreateRecommendation(ModelPlacement.Gpu, InferenceBackends.Vulkan);
     private HardwareProfile? _recommendationProfile;
+    private bool _useCpuOnly;
+    private Exception? _settingsFailure;
 
     [Fact]
     public async Task Start_LoadsModelAndReportsStates()
@@ -198,6 +201,58 @@ public class ModelRuntimeManagerTests
         Assert.Equal(RuntimeState.Error, manager.Status.State);
     }
 
+    [Theory]
+    [InlineData(InferenceBackends.Cuda)]
+    [InlineData(InferenceBackends.Vulkan)]
+    public async Task Start_UseCpuOnly_UsesCpuWithoutGpuLayers(string gpuBackend)
+    {
+        _useCpuOnly = true;
+        _installedBackends = [gpuBackend, InferenceBackends.Cpu];
+
+        await CreateManager().StartAsync(ModelId);
+
+        Assert.Equal([InferenceBackends.Cpu], _recommendationProfile!.AvailableBackends);
+        Assert.Equal(InferenceBackends.Cpu, _runtime.Configuration!.Backend);
+        Assert.Equal(0, _runtime.Configuration.GpuLayers);
+    }
+
+    [Fact]
+    public async Task Start_UseCpuOnlyWithoutCpuPackage_Fails()
+    {
+        _useCpuOnly = true;
+        _installedBackends = [InferenceBackends.Vulkan];
+
+        await AssertStartFailsAsync(ModelId, ModelRuntimeError.RuntimeNotInstalled);
+
+        Assert.Null(_runtime.Configuration);
+    }
+
+    [Fact]
+    public async Task Start_WhenSettingsFail_UsesDefaultBackends()
+    {
+        _useCpuOnly = true;
+        _settingsFailure = new StorageException(StorageError.OperationFailed, "Failed.");
+        var manager = CreateManager();
+
+        await manager.StartAsync(ModelId);
+
+        Assert.Equal(RuntimeState.Ready, manager.Status.State);
+        Assert.Equal(InferenceBackends.Vulkan, _runtime.Configuration!.Backend);
+    }
+
+    [Fact]
+    public async Task Start_ReadsUseCpuOnlyEachTime()
+    {
+        var manager = CreateManager();
+        await manager.StartAsync(ModelId);
+        Assert.Equal(InferenceBackends.Vulkan, _runtime.Configuration!.Backend);
+
+        _useCpuOnly = true;
+        await manager.StartAsync(ModelId);
+
+        Assert.Equal(InferenceBackends.Cpu, _runtime.Configuration!.Backend);
+    }
+
     private async Task AssertStartFailsAsync(string modelId, ModelRuntimeError expected)
     {
         var manager = CreateManager();
@@ -251,10 +306,18 @@ public class ModelRuntimeManagerTests
         var engine = new Mock<IModelRecommendationEngine>();
         engine.Setup(mock => mock.GetRecommendationsAsync(It.IsAny<HardwareProfile>(), It.IsAny<CancellationToken>()))
             .Callback((HardwareProfile profile, CancellationToken _) => _recommendationProfile = profile)
-            .ReturnsAsync(() => [_recommendation]);
+            .ReturnsAsync(() => _recommendationProfile!.AvailableBackends is [InferenceBackends.Cpu]
+                ? [CreateRecommendation(ModelPlacement.Cpu, InferenceBackends.Cpu)]
+                : [_recommendation]);
+
+        var settings = new Mock<ISettingsStore>();
+        settings.Setup(mock => mock.GetUserSettingsAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => _settingsFailure is null
+                ? Task.FromResult(new UserSettings { UseCpuOnly = _useCpuOnly })
+                : Task.FromException<UserSettings>(_settingsFailure));
 
         var manager = new ModelRuntimeManager(
-            _runtime, packages.Object, models.Object, hardware.Object, engine.Object,
+            _runtime, packages.Object, models.Object, hardware.Object, engine.Object, settings.Object,
             NullLogger<ModelRuntimeManager>.Instance);
         manager.StatusChanged += (_, status) => _states.Add(status.State);
         return manager;

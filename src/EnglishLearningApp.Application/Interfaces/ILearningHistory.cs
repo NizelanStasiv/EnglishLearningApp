@@ -18,4 +18,10 @@ public interface ILearningHistory
     /// <summary>Returns the newest attempts first. A null <paramref name="since"/> returns all attempts.</summary>
     Task<IReadOnlyList<ExerciseAttempt>> GetAttemptsAsync(
         DateTimeOffset? since, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes all answers, their mistakes and all stored exercises. It deletes all of them or, on failure,
+    /// nothing. The learning profile and the user settings stay.
+    /// </summary>
+    Task ClearAsync(CancellationToken cancellationToken);
 }

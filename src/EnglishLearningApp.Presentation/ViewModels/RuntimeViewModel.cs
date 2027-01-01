@@ -15,8 +15,12 @@ public partial class RuntimeViewModel : ObservableObject
     private readonly IModelRuntimeManager _runtimeManager;
     private readonly IDialogService _dialogService;
     private readonly ISettingsStore _settingsStore;
+    private readonly SerialTaskQueue _saveQueue;
     private readonly ILogger<RuntimeViewModel> _logger;
+    private volatile ModelChoice _storedChoice = new(null, null); // The last choice that was saved.
+    private int _choiceCount;
     private volatile string? _savedModelId; // A failed save clears it on another thread.
+    private string? _replacedModelId; // The loaded model, when the user selected a model after it loaded.
     private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
 
     public RuntimeViewModel(
@@ -24,12 +28,14 @@ public partial class RuntimeViewModel : ObservableObject
         IModelRuntimeManager runtimeManager,
         IDialogService dialogService,
         ISettingsStore settingsStore,
+        SerialTaskQueue saveQueue,
         ILogger<RuntimeViewModel> logger)
     {
         _packageManager = packageManager;
         _runtimeManager = runtimeManager;
         _dialogService = dialogService;
         _settingsStore = settingsStore;
+        _saveQueue = saveQueue;
         _logger = logger;
         Status = runtimeManager.Status;
         runtimeManager.StatusChanged += OnStatusChanged;
@@ -43,7 +49,9 @@ public partial class RuntimeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial RuntimeStatus Status { get; private set; }
 
-    /// <summary>The model that was ready last in this session. It is known before it is saved.</summary>
+    /// <summary>
+    /// The model that was ready or was selected in the settings last in this session. It is known before it is saved.
+    /// </summary>
     public string? LastReadyModelId { get; private set; }
 
     public string StatusText => RuntimeMessages.GetStatus(Status);
@@ -84,6 +92,49 @@ public partial class RuntimeViewModel : ObservableObject
             })
             .ToList();
     }
+
+    /// <summary>
+    /// Shows and saves the model that the user selected in the settings. On a failure it shows the last saved
+    /// choice again, unless a newer choice exists, and throws. Call it on the UI thread.
+    /// </summary>
+    public async Task SelectModelAsync(string modelId)
+    {
+        var number = ++_choiceCount;
+        // The loaded model must not replace this choice when it becomes ready after an answer.
+        var choice = new ModelChoice(modelId, IsActive ? Status.ModelId : null);
+        Apply(choice);
+        try
+        {
+            // The queue gets the save before the first await, so the last choice is saved last.
+            await SaveChoiceAsync(choice);
+        }
+        catch
+        {
+            if (number == _choiceCount)
+            {
+                Apply(_storedChoice);
+            }
+
+            throw;
+        }
+    }
+
+    private void Apply(ModelChoice choice)
+    {
+        _replacedModelId = choice.ReplacedModelId;
+        LastReadyModelId = choice.ModelId;
+        _savedModelId = choice.ModelId;
+        StatusUpdated?.Invoke(this, EventArgs.Empty);
+    }
+
+    // It does not need the UI thread, which is blocked while the window closes.
+    private Task SaveChoiceAsync(ModelChoice choice) => _saveQueue.RunAsync(async () =>
+    {
+        await _settingsStore.UpdateUserSettingsAsync(
+            settings => settings with { SelectedModelId = choice.ModelId }, CancellationToken.None)
+            .ConfigureAwait(false);
+        _storedChoice = choice;
+    });
 
     [RelayCommand]
     private async Task StopAsync()
@@ -144,12 +195,22 @@ public partial class RuntimeViewModel : ObservableObject
             package.IsInUse = IsActive;
         }
 
-        var readyModelId = status.State == RuntimeState.Ready ? status.ModelId : null;
+        // A new load of a model is a new choice of the user.
+        if (status.State is RuntimeState.NotInitialized or RuntimeState.Stopping or RuntimeState.Error
+            || status.ModelId != _replacedModelId)
+        {
+            _replacedModelId = null;
+        }
+
+        var readyModelId = status.State == RuntimeState.Ready && status.ModelId != _replacedModelId
+            ? status.ModelId
+            : null;
         LastReadyModelId = readyModelId ?? LastReadyModelId;
         StatusUpdated?.Invoke(this, EventArgs.Empty);
 
         if (readyModelId is not null && readyModelId != _savedModelId)
         {
+            _choiceCount++;
             _ = SaveSelectedModelAsync(readyModelId);
         }
     }
@@ -163,12 +224,7 @@ public partial class RuntimeViewModel : ObservableObject
         _savedModelId = modelId;
         try
         {
-            var settings = await _settingsStore.GetUserSettingsAsync(CancellationToken.None).ConfigureAwait(false);
-            if (settings.SelectedModelId != modelId)
-            {
-                await _settingsStore.SaveUserSettingsAsync(
-                    settings with { SelectedModelId = modelId }, CancellationToken.None).ConfigureAwait(false);
-            }
+            await SaveChoiceAsync(new ModelChoice(modelId, null)).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -177,4 +233,6 @@ public partial class RuntimeViewModel : ObservableObject
             _logger.LogError(exception, "The selected model could not be saved");
         }
     }
+
+    private sealed record ModelChoice(string? ModelId, string? ReplacedModelId);
 }

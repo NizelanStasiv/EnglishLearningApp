@@ -154,5 +154,7 @@ public class LearningServiceTests
             Since = since;
             return Task.FromResult(Stored);
         }
+
+        public Task ClearAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }
