@@ -9,11 +9,13 @@ public sealed partial class GrammarPage : Page
     public GrammarViewModel Rules { get; }
     public MemorizationCatalogViewModel Catalog { get; }
 
-    public GrammarPage(GrammarViewModel rules, MemorizationCatalogViewModel catalog)
+    public GrammarPage(
+        GrammarViewModel rules, MemorizationCatalogViewModel catalog, SelectionTranslationViewModel translation)
     {
         Rules = rules;
         Catalog = catalog;
         InitializeComponent();
+        SelectionTranslationPopup.Attach(this, translation);
 
         Loaded += (_, _) =>
         {

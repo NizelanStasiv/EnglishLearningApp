@@ -7,15 +7,15 @@ A Windows desktop application for learning English using locally running AI mode
 For users. You need a 64-bit (x64) computer with Windows 10 (version 1809+) or Windows 11. You do not need the .NET SDK, Visual Studio or other developer tools.
 
 1. Open [Releases](https://github.com/NizelanStasiv/EnglishLearningApp/releases) and download `EnglishLearningApp-Setup-<version>-x64.exe`.
-2. Run the file. The app installs only for your Windows account, in `%LOCALAPPDATA%\Programs\EnglishLearningApp`.
+2. Run the file and select the install folder. The default is `%LOCALAPPDATA%\Programs\EnglishLearningApp`. The app installs only for your Windows account. You cannot select a folder that needs administrator rights, such as `Program Files`. On a shared computer, keep the default folder, because other accounts may be able to change files in other folders.
 3. The installer is not signed. Windows SmartScreen can show a warning. If you downloaded the file from this repository, select **More info**, then **Run anyway**.
 4. Open the app. On the AI Models page, download an AI engine and a model. These downloads need internet; after that the app works offline.
 
-To update, run the Setup file of the new version. Your models and data stay.
+To update, run the Setup file of the new version. It uses the same folder. Your models and data stay. To move the app, uninstall it, install it in the new folder, then move the `models` folder from the old install folder to the new one.
 
 When you uninstall the app, these folders stay. Delete them yourself if you do not need them:
 
-- `%LOCALAPPDATA%\Programs\EnglishLearningApp\models`: downloaded models.
+- `models` in the install folder (by default `%LOCALAPPDATA%\Programs\EnglishLearningApp\models`): downloaded models.
 - `%LOCALAPPDATA%\EnglishLearningApp`: settings, learning history and AI engines.
 - Other model folders that you selected in the app.
 
@@ -29,6 +29,7 @@ The sections below are for developers.
 - Grammar reference from A1 to C1, with the rules in Ukrainian or English
 - Memorization with spaced repetition: built-in lists and your own word lists
 - Exercises that show your words in different forms
+- Translation of a selected word, phrase or sentence with the running model
 - Hardware-aware AI model recommendations
 - Offline-first: all AI inference runs locally on your computer
 
@@ -227,6 +228,17 @@ The spaced repetition uses five boxes. A correct answer on a due or new item mov
 | `GrammarReference` | `Domain/Learning/Reference` | Text of the rules |
 | `BuiltInLists`, `ReviewSchedule`, `SessionPlanner` | `Domain/Memorization` | Lists, schedule and selection of items |
 | `IMemorizationService`, `IWordTranslator` | `Application/Services/Memorization` | Sessions and translations |
+
+## Translate a Selection
+
+Select a word, a phrase or sentences in the exercises, on the Grammar page or in the test answer on the AI Models page. The translation appears next to the selection. Press Escape or click outside to close it.
+
+- It needs a running model. The model runs one operation at a time, so it cannot translate while it creates exercises or checks an answer.
+- While a translation runs, the buttons to create exercises, send and translate a word list are not available. Closing the popup stops the translation.
+- A text that is mostly Cyrillic is translated into English, other text into Ukrainian.
+- A selection has at most 1000 characters and stays inside one text block.
+- Text inputs and the answer options do not show translations.
+- `ITextTranslator` (`Application/Services/Translation`) makes the translation. The app does not save it.
 
 ## Topics and Recommendations
 

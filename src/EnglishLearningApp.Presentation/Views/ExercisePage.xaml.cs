@@ -24,7 +24,8 @@ public sealed partial class ExercisePage : Page
         MemorizeViewModel memorize,
         WordsInUseViewModel words,
         WordListEditorViewModel editor,
-        WordListLibrary library)
+        WordListLibrary library,
+        SelectionTranslationViewModel translation)
     {
         _state = state;
         Model = model;
@@ -34,6 +35,7 @@ public sealed partial class ExercisePage : Page
         _editor = editor;
         _library = library;
         InitializeComponent();
+        SelectionTranslationPopup.Attach(this, translation);
 
         _editorView = new WordListEditorView(editor);
         EditorHost.Content = _editorView;

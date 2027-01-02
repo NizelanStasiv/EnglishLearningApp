@@ -50,7 +50,9 @@
                                               Margin="0,3,0,0"
                                               VerticalAlignment="Top"
                                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                    <TextBlock Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Style="{StaticResource CardDetailStyle}">
+                                    <TextBlock Grid.Row="0" Grid.Column="1" TextWrapping="Wrap"
+                                               IsTextSelectionEnabled="True"
+                                               Style="{StaticResource CardDetailStyle}">
                                         <Run Text="Wrong:" /><Run Text=" " /><Run Text="{x:Bind Wrong}" TextDecorations="Strikethrough" />
                                     </TextBlock>
                                     <FontIcon Grid.Row="1"
@@ -59,7 +61,8 @@
                                               Margin="0,3,0,0"
                                               VerticalAlignment="Top"
                                               Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap">
+                                    <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap"
+                                               IsTextSelectionEnabled="True">
                                         <Run Text="Correct:" /><Run Text=" " /><Run Text="{x:Bind Correct}" />
                                     </TextBlock>
                                 </Grid>
@@ -155,7 +158,9 @@
                                                    AutomationProperties.HeadingLevel="Level2"
                                                    TextWrapping="Wrap"
                                                    Style="{StaticResource CardValueStyle}" />
-                                        <TextBlock Text="{x:Bind Description}" Style="{StaticResource CardDetailStyle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{x:Bind Description}"
+                                                   IsTextSelectionEnabled="True"
+                                                   Style="{StaticResource CardDetailStyle}" TextWrapping="Wrap" />
                                         <TextBlock AutomationProperties.AutomationId="{x:Bind StatusId}"
                                                    Text="{x:Bind StatusText, Mode=OneWay}"
                                                    TextWrapping="Wrap" />
@@ -200,9 +205,15 @@
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="{x:Bind views:GrammarPage.GetGroupWidth(ShowsGroup)}" />
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{x:Bind Prompt}" TextWrapping="Wrap" />
-                                                        <TextBlock Grid.Column="1" Text="{x:Bind Forms}" TextWrapping="Wrap" />
-                                                        <TextBlock Grid.Column="2" Text="{x:Bind Translation}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{x:Bind Prompt}"
+                                                                   IsTextSelectionEnabled="True"
+                                                                   TextWrapping="Wrap" />
+                                                        <TextBlock Grid.Column="1" Text="{x:Bind Forms}"
+                                                                   IsTextSelectionEnabled="True"
+                                                                   TextWrapping="Wrap" />
+                                                        <TextBlock Grid.Column="2" Text="{x:Bind Translation}"
+                                                                   IsTextSelectionEnabled="True"
+                                                                   TextWrapping="Wrap" />
                                                         <TextBlock Grid.Column="3" Text="{x:Bind Group}" Visibility="{x:Bind ShowsGroup}" TextWrapping="Wrap" Style="{StaticResource CardDetailStyle}" />
                                                     </Grid>
                                                 </DataTemplate>

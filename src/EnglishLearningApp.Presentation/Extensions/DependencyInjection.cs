@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddTransient<MemorizationCatalogViewModel>();
         services.AddTransient<LearningTopicsViewModel>();
         services.AddSingleton<RuntimeViewModel>();
+        services.AddSingleton<SelectionTranslationViewModel>(); // Runs one translation at a time
         services.AddSingleton<AIModelsViewModel>(); // Keeps downloads alive between pages
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<HardwareViewModel>();

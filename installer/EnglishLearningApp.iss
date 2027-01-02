@@ -31,8 +31,9 @@ AppUpdatesURL={#AppRepository}/releases
 VersionInfoVersion={#AppVersion}
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\EnglishLearningApp
-; A fixed folder keeps the removal of old files away from other data.
-DisableDirPage=yes
+; A new installation asks for the folder. An update uses the folder of the installed version
+; and asks only if Setup cannot write to it (see ShouldSkipPage).
+DisableDirPage=no
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -52,6 +53,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 
 [CustomMessages]
+english.FolderNotWritable=Setup cannot write to this folder:%n%1%n%nSelect another folder.
+ukrainian.FolderNotWritable=Інсталятор не може записувати в цю папку:%n%1%n%nВиберіть іншу папку.
 english.DataKept=Your downloaded models and learning data were not removed.%n%nModels: %1%nSettings, history and AI engines: %2%n%nDelete these folders yourself if you do not need them.
 ukrainian.DataKept=Завантажені моделі та дані навчання не видалено.%n%nМоделі: %1%nНалаштування, історія та AI-рушії: %2%n%nЯкщо вони вам не потрібні, видаліть ці папки самостійно.
 
@@ -88,11 +91,22 @@ begin
     Name := ExtractFileDir(Name);
 end;
 
+{ True if the selected folder is the folder of the installed version. }
+function IsInstalledFolder: Boolean;
+begin
+  Result := (WizardForm.PrevAppDir <> '') and (CompareText(RemoveBackslash(WizardForm.PrevAppDir),
+    RemoveBackslash(ExpandConstant('{app}'))) = 0);
+end;
+
 { Keeps the list of the installed version before the new files replace it. }
 procedure ReadOldFileList;
 var
   FileName: String;
 begin
+  { A list in any other folder is not trusted: it could delete files of the user. }
+  if not IsInstalledFolder then
+    Exit;
+
   FileName := ExpandConstant('{app}\{#Manifest}');
   if not FileExists(FileName) then
     Exit;
@@ -137,6 +151,43 @@ begin
   finally
     NewFiles.Free;
   end;
+end;
+
+{ Setup has no admin rights. Tests the folder, or its nearest existing parent folder.
+  It creates a folder, not a file: a user can create folders but not files in C:\. }
+function CanWriteTo(Dir: String): Boolean;
+var
+  Parent, TestDir: String;
+begin
+  Dir := RemoveBackslashUnlessRoot(Dir);
+  while not DirExists(Dir) do
+  begin
+    Parent := ExtractFileDir(Dir);
+    { A missing drive or network share has no existing parent. }
+    if Parent = Dir then
+      Break;
+    Dir := Parent;
+  end;
+
+  TestDir := GenerateUniqueName(Dir, '.tmp');
+  Result := CreateDir(TestDir);
+  if Result then
+    RemoveDir(TestDir);
+end;
+
+{ An update does not ask for the folder while the folder of the installed version is usable. }
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = wpSelectDir) and (WizardForm.PrevAppDir <> '') and
+    CanWriteTo(WizardForm.PrevAppDir);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := (CurPageID <> wpSelectDir) or CanWriteTo(WizardDirValue);
+  if not Result then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('FolderNotWritable'), [WizardDirValue]),
+      mbError, MB_OK, IDOK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

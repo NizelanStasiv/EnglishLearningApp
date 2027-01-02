@@ -19,10 +19,12 @@
                                Style="{StaticResource CardCaptionStyle}" />
                     <TextBlock AutomationProperties.AutomationId="MemorizePrompt"
                                Text="{x:Bind Prompt}"
+                               IsTextSelectionEnabled="True"
                                TextWrapping="Wrap"
                                Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock AutomationProperties.AutomationId="MemorizeTranslation"
                                Text="{x:Bind Translation}"
+                               IsTextSelectionEnabled="True"
                                Visibility="{x:Bind HasTranslation}"
                                Style="{StaticResource CardDetailStyle}" />
                     <ItemsControl ItemsSource="{x:Bind Answers}" IsTabStop="False">
@@ -56,6 +58,7 @@
                                              Title="{x:Bind ResultText, Mode=OneWay}" />
                                     <TextBlock AutomationProperties.AutomationId="{x:Bind ResultId}"
                                                Text="{x:Bind DifferenceText, Mode=OneWay}"
+                                               IsTextSelectionEnabled="True"
                                                Visibility="{x:Bind IsWrong, Mode=OneWay}"
                                                TextWrapping="Wrap"
                                                Style="{StaticResource CardDetailStyle}" />

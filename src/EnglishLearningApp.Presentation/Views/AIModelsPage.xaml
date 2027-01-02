@@ -128,7 +128,8 @@
                                         Command="{x:Bind ViewModel.Runtime.SendCommand}" />
                                 <Button Content="Stop answer" Command="{x:Bind ViewModel.Runtime.SendCancelCommand}" />
                             </StackPanel>
-                            <TextBlock Text="{x:Bind ViewModel.Runtime.Answer, Mode=OneWay}"
+                            <TextBlock x:Name="AnswerText"
+                                       Text="{x:Bind ViewModel.Runtime.Answer, Mode=OneWay}"
                                        AutomationProperties.AutomationId="Answer"
                                        IsTextSelectionEnabled="True"
                                        TextWrapping="Wrap" />

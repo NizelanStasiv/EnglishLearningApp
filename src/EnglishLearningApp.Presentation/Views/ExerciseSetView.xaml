@@ -17,7 +17,9 @@
                         <TextBlock Style="{StaticResource CardCaptionStyle}">
                             <Run Text="{x:Bind TypeName}" /><Run Text=" · " /><Run Text="{x:Bind Details}" />
                         </TextBlock>
-                        <TextBlock Text="{x:Bind Instruction}" Style="{StaticResource CardDetailStyle}" />
+                        <TextBlock Text="{x:Bind Instruction}"
+                                   IsTextSelectionEnabled="True"
+                                   Style="{StaticResource CardDetailStyle}" />
                     </StackPanel>
                     <TextBlock AutomationProperties.AutomationId="Question"
                                Text="{x:Bind Question}"
@@ -66,7 +68,9 @@
                         <ItemsControl ItemsSource="{x:Bind Mistakes, Mode=OneWay}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                    <TextBlock Text="{x:Bind}" TextWrapping="Wrap" Style="{StaticResource CardDetailStyle}" />
+                                    <TextBlock Text="{x:Bind}"
+                                               IsTextSelectionEnabled="True"
+                                               TextWrapping="Wrap" Style="{StaticResource CardDetailStyle}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -79,10 +83,12 @@
                         </StackPanel>
                         <TextBlock AutomationProperties.AutomationId="ShortExplanation"
                                    Text="{x:Bind ShortExplanation}"
+                                   IsTextSelectionEnabled="True"
                                    TextWrapping="Wrap"
                                    Style="{StaticResource BodyTextBlockStyle}" />
                         <TextBlock AutomationProperties.AutomationId="ExerciseTense"
                                    Text="{x:Bind TenseText}"
+                                   IsTextSelectionEnabled="True"
                                    Visibility="{x:Bind HasTense}"
                                    Style="{StaticResource CardDetailStyle}" />
                         <TextBlock Text="{x:Bind SourceText, Mode=OneWay}"
@@ -103,15 +109,25 @@
                                 AutomationProperties.AutomationId="Explanation"
                                 Visibility="{x:Bind HasExplanation, Mode=OneWay}">
                         <TextBlock Text="What was wrong" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind Explanation.WhatWasWrong, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Explanation.WhatWasWrong, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"
+                                   TextWrapping="Wrap" />
                         <TextBlock Text="Why it was wrong" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind Explanation.WhyItWasWrong, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Explanation.WhyItWasWrong, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"
+                                   TextWrapping="Wrap" />
                         <TextBlock Text="Grammar rule" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind Explanation.GrammarRule, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Explanation.GrammarRule, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"
+                                   TextWrapping="Wrap" />
                         <TextBlock Text="Examples" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind ExamplesText, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind ExamplesText, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"
+                                   TextWrapping="Wrap" />
                         <TextBlock Text="What to practice" Margin="0,8,0,0" Style="{StaticResource CardCaptionStyle}" />
-                        <TextBlock Text="{x:Bind Explanation.PracticeRecommendation, Mode=OneWay}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind Explanation.PracticeRecommendation, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
 
                     <InfoBar IsOpen="{x:Bind HasMessage, Mode=OneWay}"
